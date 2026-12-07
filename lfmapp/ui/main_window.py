@@ -14,7 +14,7 @@ Implements the full main window with:
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import QLineEdit, QMainWindow, QTabBar, QTreeView
+from PyQt6.QtWidgets import QApplication, QLineEdit, QMainWindow, QTabBar, QTreeView
 
 from lfmapp.core.config import Config
 from lfmapp.actions import ActionRegistry
@@ -48,6 +48,8 @@ from lfmapp.ui.tabs_navigation_mixin import TabsNavigationMixin
 from lfmapp.ui.view_controls_mixin import ViewControlsMixin
 from lfmapp.ui.archive_tag_vault_mixin import ArchiveTagVaultMixin
 from lfmapp.ui.notifications_mixin import NotificationsMixin
+from lfmapp.ui.density import density_for_window, tokens_for
+from lfmapp.ui.responsive import ResponsiveController
 
 
 class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, FileActionsMixin, TransferActionsMixin, OperationCenterMixin, HistoryActionsMixin, SearchActionsMixin, MenuBarMixin, ToolbarMixin, CentralWidgetStatusBarMixin, TabsNavigationMixin, ViewControlsMixin, ArchiveTagVaultMixin, QMainWindow):
@@ -167,10 +169,52 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         self.apply_workspace_preferences()
         self.apply_title_preferences()
 
+        # Responsive controller (Phase 14 B3): driven by window size, with
+        # hysteresis so it does not flicker.
+        screen = QApplication.primaryScreen()
+        size = screen.size() if screen is not None else self.size()
+        self.responsive = ResponsiveController(
+            self.size().width(), self.size().height(),
+            size.width(), size.height(),
+        )
+        self._responsive_applied = False
+
         self.new_tab(startup_path)
         self._init_core_action_registry()
         self.refresh_registry_enablement()
         self._search_controller = self._build_search_controller()
+
+    # ─── Responsive & window chrome (Phase 14) ───────────────
+
+    def resizeEvent(self, event):
+        """React to window resizes via the responsive controller."""
+        super().resizeEvent(event)
+        r = self.responsive
+        state = r.update(self.size().width(), self.size().height())
+        if state is None:
+            return
+        self._apply_responsive_state(state)
+
+    def _apply_responsive_state(self, state):
+        """Apply a responsive state to the visible chrome."""
+        # Sidebar
+        if state.sidebar_icon_only:
+            self.sidebar.setMinimumWidth(48)
+            self.sidebar.setMaximumWidth(64)
+        else:
+            self.sidebar.setMinimumWidth(48)
+            self.sidebar.setMaximumWidth(320)
+        # Preview auto-hide on narrow windows (without overwriting user pref)
+        if state.preview_auto_hidden and not self.config.preview_visible:
+            self.preview.hide()
+        # Force compact density on small heights
+        # (density tokens are consumed by the widgets; placeholder here)
+        self._responsive_applied = True
+
+    def _toggle_menu_bar(self):
+        """Hide/show the menu bar (Ctrl+M)."""
+        menu_bar = self.menuBar()
+        menu_bar.setVisible(not menu_bar.isVisible())
 
     def _build_search_controller(self) -> SearchController:
         """Create the search lifecycle controller wired to real services."""

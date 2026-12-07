@@ -41,6 +41,20 @@ Are you a developer who writes code with an AI assistant? This repository is pre
 - Desktop integration through `xdg-open`, MIME detection, and default app handling
 - Debian packaging skeleton and AppStream metadata
 
+## Compact and adaptive interface (Phase 14)
+
+The window chrome was redesigned for small screens (default **compact** density
+on ≤ 1366×768 or ≤ 800 px height): navigation toolbar and path bar merged into
+one row with an editable breadcrumb path bar, the tab bar hides when there is a
+single tab, the selection bar appears only while something is selected, the
+sidebar is resizable/collapsible (`F9`), and the preview panel is optional with
+a close button. The separate context toolbar and the "Persist: On/Off" status
+pill were removed; their actions remain reachable via the context menu, the
+selection bar, the command palette, `View > Remember folder view` and
+Preferences. Screenshots at multiple sizes and palettes live in
+`docs/images/ui/`.
+
+
 ## Project Status
 
 `Linux File Manager` is currently a working prototype under active development.

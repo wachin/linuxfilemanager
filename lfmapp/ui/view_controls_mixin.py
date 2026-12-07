@@ -213,7 +213,6 @@ class ViewControlsMixin:
 
     def toggle_folder_view_persistence(self, checked: bool):
         self.view_controller.set_enabled(bool(checked))
-        self.update_view_persistence_indicator()
         state = self.tr("enabled") if checked else self.tr("disabled")
         self.statusBar().showMessage(
             self.tr("Folder view persistence {state}").format(state=state),
@@ -221,17 +220,13 @@ class ViewControlsMixin:
         )
 
     def update_view_persistence_indicator(self):
-        if self.view_controller.enabled:
-            self.status_view_persistence.setText(self.tr("Persist: On"))
-            self.status_view_persistence.setStyleSheet(
-                "background: #3a9d23; color: white; border-radius: 6px; padding: 2px 8px;"
-            )
-        else:
-            self.status_view_persistence.setText(self.tr("Persist: Off"))
-            self.status_view_persistence.setStyleSheet(
-                "background: #d85a5a; color: white; border-radius: 6px; padding: 2px 8px;"
-            )
-        self.status_view_persistence.setToolTip(self.tr("Remember folder view settings across navigation"))
+        """Folder view persistence indicator.
+
+        The "Persist: On/Off" status-bar pill was removed (Phase 14.2). The
+        feature itself stays reachable from View > Remember folder view and
+        Preferences; this is now a no-op kept for callers.
+        """
+        return
 
     def clear_current_folder_view(self):
         self.view_controller.clear(self.workspace.current_path())

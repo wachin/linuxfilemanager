@@ -122,7 +122,7 @@ def _default_config_data():
         "extensions_enabled": False,
         "enabled_extensions": [],
         "sidebar_visible": True,
-        "preview_visible": True,
+        "preview_visible": False,
         "window_remember_size": True,
         "window_width": 980,
         "window_height": 620,
@@ -130,6 +130,7 @@ def _default_config_data():
         "ui_font_size": 10,
         "ui_font_weight": 400,
         "ui_font_italic": False,
+        "ui_density": "auto",
         "icon_search_complete": False,
         "cached_icon_paths": {},
         "icon_search_misses": [],
@@ -690,4 +691,19 @@ class Config:
 
     def set_ui_font_italic(self, italic: bool):
         self.data["ui_font_italic"] = bool(italic)
+        self.save()
+
+    # ── Density (Phase 14.1) ──
+    @property
+    def ui_density(self) -> str:
+        density = str(self.data.setdefault("ui_density", "auto") or "auto").strip().lower()
+        if density not in {"auto", "compact", "normal", "comfortable"}:
+            return "auto"
+        return density
+
+    def set_ui_density(self, density: str):
+        density = str(density or "auto").strip().lower()
+        if density not in {"auto", "compact", "normal", "comfortable"}:
+            return
+        self.data["ui_density"] = density
         self.save()

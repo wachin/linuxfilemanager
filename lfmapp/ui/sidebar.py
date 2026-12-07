@@ -71,7 +71,10 @@ class Sidebar(QWidget):
     def __init__(self, bookmarks=None, parent=None, lazy_network=True):
         super().__init__(parent)
         self.setObjectName("sidebar")
-        self.setFixedWidth(220)
+        # Resizable sidebar (Phase 14.3): min icon rail ~48 px, default ~170 px,
+        # max ~320 px. Collapsible by dragging or with the View toggle / F9.
+        self.setMinimumWidth(48)
+        self.setMaximumWidth(320)
         self._bookmarks = list(bookmarks or [])
         self._frequent_folders = []
         self._lazy_network = lazy_network

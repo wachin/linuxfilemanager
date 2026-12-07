@@ -13,7 +13,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QSizePolicy,
     QSplitter,
     QStatusBar,
@@ -36,37 +35,27 @@ class CentralWidgetStatusBarMixin:
             QSizePolicy.Policy.Fixed,
         )
         path_layout = QHBoxLayout(self.path_widget)
-        path_layout.setContentsMargins(4, 4, 4, 4)
+        path_layout.setContentsMargins(4, 2, 4, 2)
         path_layout.setSpacing(6)
-        path_label = QLabel(self.tr("Path:"))
-        path_layout.addWidget(path_label)
+        # Editable breadcrumb path bar (Phase 14.2): no "Path:" label, no Go
+        # button — Enter navigates. The path_edit takes the remaining width.
         self.path_edit.setAccessibleName(self.tr("Current folder path"))
-        path_label.setBuddy(self.path_edit)
         path_layout.addWidget(self.path_edit, 2)
-        go_button = QPushButton(self.tr("Go"))
-        go_button.clicked.connect(self.on_go_to_path)
-        path_layout.addWidget(go_button)
         self.search_edit.setAccessibleName(self.tr("Search inside this folder"))
         path_layout.addWidget(self.search_edit, 1)
-        search_button = QPushButton(self.tr("Search"))
-        search_button.clicked.connect(self.on_search_requested)
-        path_layout.addWidget(search_button)
-        filters_button = QPushButton(self.tr("Filters..."))
-        filters_button.clicked.connect(self.on_search_filters_requested)
-        path_layout.addWidget(filters_button)
         self.path_widget.setMaximumHeight(self.path_widget.sizeHint().height())
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.workspace)
         self.splitter.addWidget(self.preview)
-        self.splitter.setCollapsible(0, False)
+        self.splitter.setCollapsible(0, True)
         self.splitter.setCollapsible(1, False)
         self.splitter.setCollapsible(2, True)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 0)
-        self.splitter.setSizes([180, 760, 220])
+        self.splitter.setSizes([170, 760, 220])
 
         central = QWidget()
         central_layout = QVBoxLayout(central)
@@ -89,19 +78,16 @@ class CentralWidgetStatusBarMixin:
         self.status_items = QLabel()
         self.status_selection = QLabel()
         self.status_space = QLabel()
-        self.status_view_persistence = QLabel()
-        self.status_view_persistence.setContentsMargins(6, 2, 6, 2)
-        self.status_view_persistence.setStyleSheet(
-            "border-radius: 6px; padding: 2px 8px;"
-        )
 
+        # The "Persist: On/Off" pill is removed (Phase 14.2). Folder view
+        # persistence stays reachable from View > Remember folder view and
+        # Preferences; its tooltip/help text lives there.
         statusbar = self.statusBar()
         self.jobs_status_button = self.build_jobs_status_button()
         statusbar.addPermanentWidget(self.jobs_status_button)
         statusbar.addPermanentWidget(self.status_items, 1)
         statusbar.addPermanentWidget(self.status_selection, 1)
         statusbar.addPermanentWidget(self.status_space, 1)
-        statusbar.addPermanentWidget(self.status_view_persistence)
 
     def update_statusbar(self):
         """Update status bar with current folder info."""

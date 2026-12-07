@@ -34,6 +34,9 @@ class TabsNavigationMixin:
             ("Ctrl+L", "Ctrl+L", self.focus_path_bar, "focus_path"),
             ("Ctrl+E", "Ctrl+E", self.focus_search, "focus_search"),
             ("Alt+Down", "Alt+Down", self._expand_or_navigate_down, "expand_down"),
+            ("F9", Qt.Key.Key_F9, self.toggle_sidebar, "toggle_sidebar"),
+            ("Ctrl+M", "Ctrl+M", self._toggle_menu_bar, "toggle_menu_bar"),
+            ("F11", Qt.Key.Key_F11, self.toggle_preview, "toggle_preview"),
         ]
         for _label, seq, slot, command_id in shortcuts:
             sc = QShortcut(QKeySequence(seq), self, slot)
@@ -125,6 +128,7 @@ class TabsNavigationMixin:
         self.tabbar.setCurrentIndex(index)
         if self._active_tab_index != index:
             self.on_tab_changed(index)
+        self._update_tabbar_visibility()
 
     def close_current_tab(self):
         self.close_tab(self.tabbar.currentIndex())
@@ -147,6 +151,12 @@ class TabsNavigationMixin:
         self._active_tab_index = -1
         self.tabbar.setCurrentIndex(next_index)
         self.on_tab_changed(next_index)
+        self._update_tabbar_visibility()
+
+    def _update_tabbar_visibility(self):
+        """Hide the tab bar when there is only one tab (Phase 14.2)."""
+        show = len(self._tabs) > 1
+        self.tabbar.setVisible(show)
 
     def next_tab(self):
         if len(self._tabs) < 2:
@@ -337,7 +347,6 @@ class TabsNavigationMixin:
             self.preview.clear()
         self.app_state.set_selection_paths(self.workspace.selected_paths())
         self.update_quick_access_action()
-        self.update_contextual_toolbar()
         self.update_statusbar()
         self.update_selection_bar()
         self.refresh_registry_enablement()

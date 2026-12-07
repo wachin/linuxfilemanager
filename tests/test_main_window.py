@@ -161,27 +161,9 @@ class MainWindowMenuTests(unittest.TestCase):
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
-    def test_contextual_toolbar_classifies_selected_path_types(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            root = Path(tmpdir)
-            folder = root / "folder"
-            folder.mkdir()
-            archive = root / "archive.zip"
-            archive.write_bytes(b"PK\x05\x06" + b"\0" * 18)
-            image = root / "photo.png"
-            image.write_bytes(b"")
-            document = root / "notes.txt"
-            document.write_text("hello", encoding="utf-8")
-            unknown = root / "data.bin"
-            unknown.write_bytes(b"\0")
-
-            self.assertEqual(MainWindow.contextual_type_for_path(folder), "folder")
-            self.assertEqual(MainWindow.contextual_type_for_path(archive), "archive")
-            self.assertEqual(MainWindow.contextual_type_for_path(image), "image")
-            self.assertEqual(MainWindow.contextual_type_for_path(document), "document")
-            self.assertEqual(MainWindow.contextual_type_for_path(unknown), "file")
-
-    def test_contextual_toolbar_updates_visible_actions_for_archive(self):
+    def test_context_toolbar_removed_actions_move_to_context_menu(self):
+        """The separate context toolbar is gone (Phase 14.2); its actions live
+        in the context menu, the selection bar and the command palette."""
         window = None
         with tempfile.TemporaryDirectory() as tmpdir:
             old_config_dir = config_module.CONFIG_DIR
@@ -189,22 +171,32 @@ class MainWindowMenuTests(unittest.TestCase):
             config_module.CONFIG_DIR = Path(tmpdir) / "config"
             config_module.CONFIG_FILE = config_module.CONFIG_DIR / "config.json"
             try:
-                archive = Path(tmpdir) / "archive.zip"
-                archive.write_bytes(b"PK\x05\x06" + b"\0" * 18)
                 window = MainWindow()
+                # No separate context toolbar anymore.
+                self.assertFalse(hasattr(window, "context_toolbar"))
+                self.assertFalse(hasattr(window, "context_actions"))
+                self.assertFalse(hasattr(window, "context_title_label"))
+                # Contextual type classifier moved out of the toolbar mixin.
+                self.assertFalse(hasattr(MainWindow, "contextual_type_for_path"))
+            finally:
+                if window is not None:
+                    window.close()
+                config_module.CONFIG_DIR = old_config_dir
+                config_module.CONFIG_FILE = old_config_file
 
-                with patch.object(window.workspace, "selected_path", return_value=archive):
-                    window.update_contextual_toolbar()
-
-                visible = {
-                    key
-                    for key, action in window.context_actions.items()
-                    if action.isVisible()
-                }
-                self.assertEqual(window.context_title_label.text(), "Archive Tools")
-                self.assertIn("extract_here", visible)
-                self.assertIn("extract_to", visible)
-                self.assertNotIn("print", visible)
+    def test_preview_toggle_uses_distinct_label(self):
+        """The preview toggle is labeled 'Preview panel' and is checkable
+        (Phase 14.2, distinct from the old generic 'Preview' action)."""
+        window = None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            old_config_dir = config_module.CONFIG_DIR
+            old_config_file = config_module.CONFIG_FILE
+            config_module.CONFIG_DIR = Path(tmpdir) / "config"
+            config_module.CONFIG_FILE = config_module.CONFIG_DIR / "config.json"
+            try:
+                window = MainWindow()
+                self.assertTrue(window.preview_action.isCheckable())
+                self.assertEqual(window.preview_action.text(), "Preview panel")
             finally:
                 if window is not None:
                     window.close()
