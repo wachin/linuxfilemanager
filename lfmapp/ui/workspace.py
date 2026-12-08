@@ -30,10 +30,12 @@ from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QStackedWidget,
+    QStyledItemDelegate,
 )
 
 from lfmapp.models import FileSystemModel
 from lfmapp.services.folder_size_service import FolderSizeWorker
+from lfmapp.ui.density import DensityName, tokens_for
 
 
 class ViewMode(Enum):
@@ -70,6 +72,31 @@ class IconGridSize(Enum):
             return cls(str(value).lower())
         except ValueError:
             return default
+
+
+class _RowHeightDelegate(QStyledItemDelegate):
+    """Item delegate that enforces a fixed row height from density tokens.
+
+    Used so the compact density (22–24 px rows) is actually rendered instead
+    of the style's default (~32 px). Installed on the file views; the
+    appearance-rule delegate (HighlightDelegate) subclasses it so highlighting
+    and row height share a single delegate.
+    """
+
+    def __init__(self, row_height: int, parent=None):
+        super().__init__(parent)
+        self._row_height = max(1, int(row_height))
+
+    def set_row_height(self, row_height: int) -> None:
+        self._row_height = max(1, int(row_height))
+        viewport = self.parent()
+        if viewport is not None:
+            viewport.update()
+
+    def sizeHint(self, option, index):
+        hint = super().sizeHint(option, index)
+        hint.setHeight(self._row_height)
+        return hint
 
 
 class _SpaceKeyFilter(QObject):
@@ -309,6 +336,7 @@ class Workspace(QWidget):
         self.model.apply_display_preferences()
         self.set_icon_grid_size(self.config.icon_grid_size)
         self._apply_view_icon_sizes()
+        self.apply_density()
         default_view = ViewMode.from_string(
             self.config.data.get("default_view_mode", "details"),
             ViewMode.DETAILS,
@@ -654,6 +682,47 @@ class Workspace(QWidget):
         if self._view_mode == ViewMode.COMPACT:
             self.icon_view.setIconSize(QSize(compact_size, compact_size))
 
+    def apply_density(self, tokens: "DensityTokens | None" = None) -> None:
+        """Apply density tokens to the file views.
+
+        Sets the icon size per view and installs a row-height delegate so the
+        compact density (22–24 px rows) is actually rendered.  Called by
+        MainWindow with the tokens resolved from the window/screen size; falls
+        back to compact tokens when none are supplied.
+        """
+        from lfmapp.ui.density import tokens_for as _tokens_for
+
+        if tokens is None:
+            tokens = tokens_for("compact")
+        self._density_tokens = tokens
+
+        self.details_view.setIconSize(
+            QSize(tokens.details_icon_size, tokens.details_icon_size)
+        )
+        self.list_view.setIconSize(QSize(tokens.list_icon_size, tokens.list_icon_size))
+        self.flat_view.setIconSize(
+            QSize(tokens.details_icon_size, tokens.details_icon_size)
+        )
+        if self._view_mode == ViewMode.ICON:
+            self._apply_icon_grid_size()
+        elif self._view_mode == ViewMode.COMPACT:
+            self.icon_view.setIconSize(
+                QSize(tokens.details_icon_size, tokens.details_icon_size)
+            )
+
+        delegate = _RowHeightDelegate(tokens.row_height, self)
+        for view in (
+            self.details_view,
+            self.list_view,
+            self.icon_view,
+            self.flat_view,
+        ):
+            view.setItemDelegate(delegate)
+            if isinstance(view, QTreeView):
+                view.setUniformRowHeights(True)
+            else:
+                view.setUniformItemSizes(True)
+
     # ─── Flat view (backlog P2) ─────────────────────────────────
 
     def set_flat_view_mode(self, mode):
@@ -964,7 +1033,9 @@ class Workspace(QWidget):
         """
         from lfmapp.ui.highlight_delegate import HighlightDelegate
 
-        delegate = HighlightDelegate(self.model, evaluator, parent=self)
+        row_height = getattr(self, "_density_tokens", None)
+        rh = row_height.row_height if row_height is not None else 24
+        delegate = HighlightDelegate(self.model, evaluator, parent=self, row_height=rh)
         self._highlight_delegate = delegate
         for view in (self.details_view, self.list_view, self.icon_view):
             view.setItemDelegate(delegate)

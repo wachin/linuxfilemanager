@@ -21,13 +21,25 @@ from PyQt6.QtWidgets import QStyle, QStyleOptionViewItem, QStyledItemDelegate
 
 from lfmapp.services.highlight_service import HighlightEffect, HighlightEvaluator
 from lfmapp.ui.icons import app_icon
+from lfmapp.ui.workspace import _RowHeightDelegate
 
 
-class HighlightDelegate(QStyledItemDelegate):
-    """Delegate that paints rule-based colour / font / overlay on file rows."""
+class HighlightDelegate(_RowHeightDelegate):
+    """Delegate that paints rule-based colour / font / overlay on file rows.
 
-    def __init__(self, model, evaluator: HighlightEvaluator, parent=None):
-        super().__init__(parent)
+    Inherits :class:`_RowHeightDelegate` so compact row height (set by the
+    active density) is enforced alongside rule-based painting.  The item model
+    is never modified.
+    """
+
+    def __init__(
+        self,
+        model,
+        evaluator: HighlightEvaluator,
+        parent=None,
+        row_height: int = 24,
+    ):
+        super().__init__(row_height, parent)
         self._model = model
         self._evaluator = evaluator
 

@@ -179,6 +179,16 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         )
         self._responsive_applied = False
 
+        # Compact density (Phase 14.1): resolve from window/screen size and
+        # apply to the file views so compact rows/icons are actually rendered.
+        density_name = density_for_window(
+            self.size().width(),
+            self.size().height(),
+            size.width(),
+            size.height(),
+        )
+        self.workspace.apply_density(tokens_for(density_name))
+
         self.new_tab(startup_path)
         self._init_core_action_registry()
         self.refresh_registry_enablement()
