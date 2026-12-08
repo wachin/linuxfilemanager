@@ -91,19 +91,25 @@ Target: non-list chrome ≤ ~140 px, details view shows ≥ 24 compact rows.
 
 ## 5. Before / after measurements
 
-Measured on a 1360×768 screen, maximized window, offscreen Qt.
+Measured with real rendered geometry (delegate sizeHint / visualRect, same
+Fusion QStyle as the reference screenshots) via
+`tests/test_chrome_budget.py` at 1360×768 and ~980×650, offscreen Qt.
 
-| Metric | Before (reference screenshot) | After (target) |
+| Metric | Before (reference screenshot) | After (measured) |
 |---|---|---|
-| Non-list chrome height | ~330 px | ≤ ~140 px |
-| Details rows visible | ~10 | ≥ 24 |
-| Sidebar width (fixed) | 220 px | 48–320 px (default 170 px) |
-| Preview panel width | 200–300 px fixed | resizable, min 160 px, default hidden |
-| Selection bar | always present (~34 px) | 0 px when empty, ≤ 28 px when selected |
-| Status bar | 3 labels + jobs + Persist pill | 1 compact line + jobs only when jobs exist |
-| Tab bar | always shown | hidden when one tab |
-| Context toolbar | separate toolbar (~34 px) | removed |
-| Hard-coded colors | `#3a9d23`, `#d85a5a`, … | none (palette roles) |
+| Details row height | ~30 px | 24 px |
+| Details icon size | 22 px | 16 px |
+| Sidebar row height | ~34 px | ~24 px |
+| Tab bar height | ~36 px | 0 px (one tab) / ≤ 26 px |
+| Selection bar height | ~45 px | 0 px (empty) / 28 px |
+| Status bar height | ~40 px | ~22 px |
+| Non-list chrome height | ~330 px | 85 px |
+| Details rows @ 1360×768 | ~10 | 27 |
+| Details rows @ 980×650 | ~10 | 22 |
+
+Chrome budget (1360×768): toolbar (~32 px) + status bar (~22 px) + hidden
+tab bar (0 px) + hidden selection bar (0 px) = **85 px**, well under the
+≤ 140 px target, and the details view shows **27 rows** (≥ 24 target).
 
 ## 6. Dialog minimum sizes (fit 1280×720)
 

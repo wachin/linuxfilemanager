@@ -35,6 +35,9 @@ SIZES = [
     (1024, 600),
     (800, 600),
 ]
+# Sizes rendered maximized / populated (the Phase 14 chrome-budget targets).
+MAXIMIZED_SIZES = [(1360, 768)]
+COMPACT_SIZES = [(980, 650)]
 
 PALETTES = ["light", "dark", "highcontrast"]
 
@@ -70,6 +73,18 @@ def _apply_palette(app: QApplication, name: str):
         app.setStyle("Fusion")
 
 
+def _populate_folder(root: Path, count: int = 120) -> None:
+    for i in range(count):
+        (root / f"file{i:03d}.txt").write_text("x", encoding="utf-8")
+
+
+def _render(window: MainWindow, tag: str, out_dir: Path, palette_name: str) -> None:
+    pixmap = window.grab()
+    out_path = out_dir / f"lfmapp-{tag}-{palette_name}.png"
+    pixmap.save(str(out_path), "PNG")
+    print(f"wrote {out_path} ({pixmap.size().width()}x{pixmap.size().height()})")
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
@@ -77,23 +92,45 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         _isolate_config(Path(td))
 
-        for width, height in SIZES:
+        # Shared populated folder so snapshots show real list rows.
+        root = Path(td) / "tree"
+        root.mkdir()
+        _populate_folder(root)
+
+        for width, height in SIZES + COMPACT_SIZES:
             for palette_name in PALETTES:
                 _apply_palette(app, palette_name)
                 window = MainWindow()
                 window.resize(width, height)
                 window.show()
                 app.processEvents()
-
-                file_name = f"lfmapp-{width}x{height}-{palette_name}.png"
-                out_path = OUT_DIR / file_name
-                pixmap = window.grab()
-                pixmap.save(str(out_path), "PNG")
-                print(f"wrote {out_path} ({pixmap.size().width()}x{pixmap.size().height()})")
-
+                window.go_to(root)
+                # Pump until the model reports rows so snapshots show content.
+                model = window.workspace.details_view.model()
+                idx = model.index(str(root))
+                for _ in range(200):
+                    app.processEvents()
+                    if model.rowCount(idx) >= 10:
+                        break
+                _render(window, f"{width}x{height}", OUT_DIR, palette_name)
                 window.close()
 
-    print(f"\nAll snapshots written to {OUT_DIR}")
+        # 1360x768 maximized (Phase 14 chrome-budget target).
+        for palette_name in PALETTES:
+            _apply_palette(app, palette_name)
+            window = MainWindow()
+            window.resize(1360, 768)
+            window.showMaximized()
+            app.processEvents()
+            window.go_to(root)
+            model = window.workspace.details_view.model()
+            idx = model.index(str(root))
+            for _ in range(200):
+                app.processEvents()
+                if model.rowCount(idx) >= 10:
+                    break
+            _render(window, "1360x768-maximized", OUT_DIR, palette_name)
+            window.close()
 
 
 if __name__ == "__main__":

@@ -710,14 +710,21 @@ class Workspace(QWidget):
                 QSize(tokens.details_icon_size, tokens.details_icon_size)
             )
 
-        delegate = _RowHeightDelegate(tokens.row_height, self)
+        # Apply the row height to the view's delegate without clobbering an
+        # already-installed HighlightDelegate (which subclasses
+        # _RowHeightDelegate).  Install a fresh _RowHeightDelegate only when
+        # none is present.
         for view in (
             self.details_view,
             self.list_view,
             self.icon_view,
             self.flat_view,
         ):
-            view.setItemDelegate(delegate)
+            existing = view.itemDelegate()
+            if isinstance(existing, _RowHeightDelegate):
+                existing.set_row_height(tokens.row_height)
+            else:
+                view.setItemDelegate(_RowHeightDelegate(tokens.row_height, self))
             if isinstance(view, QTreeView):
                 view.setUniformRowHeights(True)
             else:
