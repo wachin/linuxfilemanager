@@ -58,6 +58,15 @@ adding a second mechanism as a regression:
   `python3 scripts/roadmap_status.py` and `pytest tests/test_roadmap_status.py`
   to validate that every ROADMAP.md status marker and heading roll-up is
   consistent. Keep `ROADMAP.md` checkboxes truthful (see "How to deliver work").
+- **Cross-style UI testing — `scripts/run_style_tests.sh`.** Geometry tests are
+  tagged with `@pytest.mark.geometry` and run once per installed QStyle
+  (Breeze, Adwaita, Fusion, Windows) as separate processes via
+  `scripts/run_style_tests.sh`. The test style is selected once at process
+  start via the `LFM_TEST_STYLE` environment variable (set by
+  `scripts/run_style_tests.sh`), not per-test, to avoid segfaults and event
+  storms. An autouse leak guard in `tests/conftest.py` `deleteLater()`s all
+  top-level widgets after each test to prevent widget leakage between style
+  runs.
 
 ## Current architecture (important)
 

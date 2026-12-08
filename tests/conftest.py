@@ -90,10 +90,11 @@ def _leak_guard():
     app = QApplication.instance()
     if app is None:
         return
-    # Close every visible top-level widget created during the test.
+    # Close and deleteLater every top-level widget created during the test,
+    # whether visible or not. Closed-but-not-deleted widgets still receive
+    # style-change events and can cause an event storm.
     for w in list(app.topLevelWidgets()):
-        if w.isVisible():
-            w.close()
+        w.deleteLater()
     app.processEvents()
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()

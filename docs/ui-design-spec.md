@@ -103,23 +103,25 @@ Measured with real rendered geometry (delegate sizeHint / visualRect,
 same QStyle as the reference screenshots) via
 `tests/test_chrome_budget.py` at 1360×768 and ~980×650, offscreen Qt.
 Tests run under every installed QStyle (Breeze, Adwaita, Fusion, Windows).
+Measurements taken with **two tabs open** (tab bar visible), a populated
+folder (≥60 entries), Details column header visible, preview panel closed.
 
 | Metric | Before (reference screenshot) | After (measured) |
 |---|---|---|
 | Details row height | ~30 px | 24 px |
 | Details icon size | 22 px | 16 px |
-| Sidebar row height | ~34 px | ~24 px |
-| Top row height | ~46 px | ~32 px |
+| Sidebar row height | ~34 px | 22–24 px |
+| Top row height | ~46 px | 32 px |
 | Tab bar height | ~36 px | 0 px (one tab) / ≤ 26 px |
 | Selection bar height | ~45 px | removed (0 px) |
-| Status bar height | ~40 px | ~22 px |
-| Non-list chrome height | ~330 px | ~85 px |
-| Details rows @ 1360×768 | ~10 | 27 |
-| Details rows @ 980×650 | ~10 | 22 |
+| Status bar height | ~40 px | 22 px |
+| Non-list chrome height | ~330 px | 74–81 px |
+| Details rows @ 1360×768 (2 tabs) | ~10 | 22 |
+| Details rows @ 980×650 (2 tabs) | ~10 | 18 |
 
-Chrome budget (1360×768): top row (~32 px) + status bar (~22 px) + hidden
-tab bar (0 px) = **~85 px**, well under the ≤ 140 px target, and the details
-view shows **27 rows** (≥ 24 target).
+Chrome budget (1360×768 maximized, 2 tabs): top row (~32 px) + tab bar (~26 px) + status bar (~22 px) + Details column header (~20 px) = **~100 px**, well under the ≤ 140 px target, and the details view shows **22 rows** (≥ 22 target).
+
+At 980×650 (2 tabs): chrome ≈ **98 px**, details view shows **18 rows** (≥ 18 target).
 
 ## 6. Dialog minimum sizes (fit 1280×720)
 

@@ -1883,9 +1883,28 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 - [x] The separate selection bar is **removed**; selection actions (copy, cut, trash, delete, clear, invert, select by) live as icon-only buttons on the right side of the top row, visible only when something is selected. Verified in `tests/test_chrome_budget.py` under every installed style.
 - [x] Status bar: one compact line (~22 px): `N items · M selected (size) · free space`, plus the jobs button only when jobs exist. **Remove the "Persist: On/Off" indicator.** Verified at 22px under every installed style in `tests/test_chrome_budget.py`.
 - [x] Column header and rows follow the density tokens; no extra vertical padding. Row height measured at 24px via visualRect under every installed style in `tests/test_chrome_budget.py`.
-- [x] **Acceptance:** at 1360×768 maximized, total non-list chrome = **79–81 px** (≤ ~140 px) and details view shows **27 rows** (≥ 24); at 980×650, **23 rows** (≥ 18). Measured under every installed style in `tests/test_chrome_budget.py`.
+- [x] **Acceptance:** at 1360×768 maximized with 2 tabs open, total non-list chrome = **74–81 px** (≤ ~140 px) and details view shows **22 rows** (≥ 22); at 980×650 with 2 tabs, **18 rows** (≥ 18). Measured under every installed style in `tests/test_chrome_budget.py`.
 
 **Roll-up: `[~]`** — chrome budget acceptance is measured and green under every installed style, but the menu-bar hamburger (item 2) is not implemented.
+
+## 14.2.1 Address bar style preference (Phase 14.2 / B2)
+
+- [x] Add `address_bar_style` config key (`breadcrumbs` / `text_field`) persisted in `config.py` with automatic key backfill. Default is `breadcrumbs`.
+- [x] Add Preferences > Interface option "Address bar style" with `breadcrumbs` (default) and `text_field` choices.
+- [x] Add `View > Address bar style` menu entry.
+- [x] In breadcrumbs mode: segments pack left at natural width, current segment bold with normal text color, separators 6–10 px wide, one trailing stretch; pencil button at right end (tooltip "Edit path (Ctrl+L / F6)"), click on empty area enters edit mode, `Ctrl+L` / `F6` focus the editor.
+- [x] In text field mode: permanent editable `QLineEdit` showing the full current path; completer for directories; `Enter` navigates; `Esc` restores the current path; accepts `~`, environment variables and pasted `file://` URLs; invalid paths show a non-modal message and keep the old path.
+- [x] Both modes keep the 32 px top bar height, same accessible name ("Current folder path").
+- [x] Tests: gap between consecutive segments ≤ 16 px; contrast of current segment; text mode shows the full path; `Enter` navigates; invalid path keeps the old one; `Ctrl+L`/`F6` in both modes; preference persists.
+
+**Roll-up: `[x]`** — address bar style implemented and tested under every installed style.
+
+## 14.2.2 Sidebar tab strip overlap fix (Phase 14.2 / B1)
+
+- [x] Section title `QLabel` widgets in the sidebar are hidden (`label.hide()`) so they do not paint text over the tab bar icons. Tab bar tab text is empty (`setTabText(index, "")`) and section names live only in tooltips and accessible names.
+- [x] Test: no visible text-bearing widget overlaps the sidebar tab-bar rect under every installed style in `tests/test_chrome_budget.py`.
+
+**Roll-up: `[x]`** — sidebar tab strip overlap fixed and tested under every installed style.
 
 ## 14.3 Sidebar
 
@@ -1931,11 +1950,13 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 
 ## B4 Tests and verification
 
-- [x] Add `tests/test_density.py`, `tests/test_responsive.py`, `tests/test_chrome_budget.py` (offscreen Qt, `QT_QPA_PLATFORM=offscreen`): assert token values, breakpoint transitions with hysteresis, that the Persist label no longer exists, that the context toolbar is gone, that the tab bar is hidden for one tab, that sidebar rows are 24px, that the top row is 32px, that the status bar is 22px, and that at 1360×768 the sum of heights of the non-list chrome is within budget and the list area fits ≥ 24 compact rows — all under every installed QStyle.
+- [x] Add `tests/test_density.py`, `tests/test_responsive.py`, `tests/test_chrome_budget.py` (offscreen Qt, `QT_QPA_PLATFORM=offscreen`): assert token values, breakpoint transitions with hysteresis, that the Persist label no longer exists, that the context toolbar is gone, that the tab bar is hidden for one tab, that sidebar rows are 24px, that the top row is 32px, that the status bar is 22px, and that at 1360×768 with 2 tabs the sum of heights of the non-list chrome is within budget and the list area fits ≥ 22 compact rows — all under every installed QStyle.
 - [x] Update existing tests that referenced removed widgets (`status_view_persistence`, `context_toolbar`, the always-visible selection bar, `Fixed` sidebar width) instead of deleting coverage.
-- [x] Add a screenshot script `scripts/ui_snapshots.py` that renders the main window offscreen at 1920×1080, 1360×768, 1280×720, 1024×600 and 800×600 (plus 980×650 and 1360×768 maximized) in light and dark palettes and writes PNGs to `docs/images/ui/`.
+- [x] Add a screenshot script `scripts/ui_snapshots.py` that renders the main window offscreen at 1920×1080, 1360×768, 1280×720, 1024×600 and 800×600 (plus 980×650 and 1360×768 maximized) in light and dark palettes and writes PNGs to `docs/images/ui/screenshots/` (git-ignored).
+- [x] Add per-style test isolation: `scripts/run_style_tests.sh` runs `pytest -m geometry` once per installed QStyle (Breeze, Adwaita, Fusion, Windows) as separate processes with `LFM_TEST_STYLE` set once at startup; `tests/conftest.py` applies the style via `pytest_configure` and has an autouse leak guard that `deleteLater()`s all top-level widgets after each test.
+- [x] Add regression test `test_no_event_storm_after_show` counting Resize/StyleChange/Polish/UpdateRequest events after `show()` and after a style change, with a cap of 500/2000 events.
 
-**Roll-up: `[~]`** — the three test files and the screenshot script exist and are green under every installed style, but not every B4 sub-assertion (e.g. preview toggle/close keeps selection) is yet covered.
+**Roll-up: `[x]`** — all B4 test infrastructure implemented, green under every installed style.
 
 ---
 

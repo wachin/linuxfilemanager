@@ -40,8 +40,9 @@ RUN_PYTEST() {
 }
 
 # Determine installed styles.
-mapfile -t INSTALLED_STYLES < <(python3 -c "
-from PyQt6.QtWidgets import QStyleFactory
+mapfile -t INSTALLED_STYLES < <(QT_QPA_PLATFORM=offscreen python3 -c "
+from PyQt6.QtWidgets import QApplication, QStyleFactory
+app = QApplication([])
 for s in ['Breeze', 'Adwaita', 'Fusion', 'Windows']:
     if QStyleFactory.create(s):
         print(s)
