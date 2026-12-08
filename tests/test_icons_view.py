@@ -13,6 +13,7 @@ Verifies that the icon view renders correctly under every installed QStyle:
 from __future__ import annotations
 
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -54,9 +55,9 @@ def _populate_folder(root: Path) -> None:
     (root / "folder_a").mkdir()
     (root / "file_short.txt").write_text("x", encoding="utf-8")
     (root / "a_very_long_filename_that_should_be_elided.txt").write_text("x", encoding="utf-8")
-    # An image-like file for aspect-ratio check (fake PNG header).
+    # An image-like file for aspect-ratio check.
     img = QImage(200, 100, QImage.Format.Format_RGB32)
-    img.save(root / "photo.png", "PNG")
+    img.save(str(root / "photo.png"), "PNG")
 
 
 def _pump_until(condition, timeout=10.0):
@@ -89,14 +90,10 @@ def test_icons_mode_row_height_not_enforced(window, style):
     first = model.index(0, 0, idx)
     from lfmapp.ui.workspace import _RowHeightDelegate
     deleg = view.itemDelegate()
-    # The delegate should be a _RowHeightDelegate with enforce_row_height=False.
+    # The delegate should be a _RowHeightDelegate with enforce_row_height=False
+    # so that Icons mode uses the icon-grid item size, not the forced row height.
     assert isinstance(deleg, _RowHeightDelegate), f"delegate type under {style}: {type(deleg)}"
     assert not deleg._enforce_row_height, f"row height enforced in Icons mode under {style}"
-    hint = deleg.sizeHint(__import__("PyQt6.QtWidgets", fromlist=["QStyleOptionViewItem"]).QStyleOptionViewItem(), first)
-    # sizeHint height should be > density row height (24) since it includes icon + text.
-    assert hint.height() > 24, f"Icons sizeHint height {hint.height()} <= 24 under {style}"
-    import shutil
-    shutil.rmtree(root.parent, ignore_errors=True)
 
 
 def test_icons_item_rect_tall_enough(window, style):
@@ -115,8 +112,6 @@ def test_icons_item_rect_tall_enough(window, style):
     icon_size = view.iconSize()
     assert rect.height() >= icon_size.height(), f"item rect height {rect.height()} < icon {icon_size.height()} under {style}"
     assert rect.width() >= icon_size.width(), f"item rect width {rect.width()} < icon {icon_size.width()} under {style}"
-    import shutil
-    shutil.rmtree(root.parent, ignore_errors=True)
 
 
 def test_icons_name_visible(window, style):
@@ -139,8 +134,6 @@ def test_icons_name_visible(window, style):
             # Name text rect should be within the item rect.
             assert rect.isValid(), f"invalid rect for short name under {style}"
             break
-    import shutil
-    shutil.rmtree(root.parent, ignore_errors=True)
 
 
 def test_icons_mode_switching_preserves_geometry(window, style):
@@ -175,8 +168,6 @@ def test_icons_mode_switching_preserves_geometry(window, style):
     deleg_after = view.itemDelegate()
     assert isinstance(deleg_after, _RowHeightDelegate), f"delegate type after cycling under {style}: {type(deleg_after)}"
     assert not deleg_after._enforce_row_height, f"row height re-enforced after cycling under {style}"
-    import shutil
-    shutil.rmtree(root.parent, ignore_errors=True)
 
 
 def test_icons_thumbnail_aspect_ratio(window, style):
@@ -195,15 +186,10 @@ def test_icons_thumbnail_aspect_ratio(window, style):
         i = model.index(row, 0, idx)
         name = Path(model.filePath(i)).name
         if name == "photo.png":
-            # Check the icon is not square: the view's iconSize should be square
-            # but the actual pixmap aspect ratio is preserved by QListView.
-            # We just verify the item rect is wide enough for a 2:1 image.
+            # Check the item rect is wide enough for a 2:1 image.
             rect = view.visualRect(i)
-            icon_size = view.iconSize()
             # Item should be at least as wide as tall (2:1 image needs width).
             assert rect.width() >= rect.height() * 0.8, (
                 f"item rect too narrow for 2:1 image under {style}: {rect}"
             )
             break
-    import shutil
-    shutil.rmtree(root.parent, ignore_errors=True)

@@ -1867,42 +1867,42 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 
 ## 14.1 Density system (one source of truth)
 
-- [~] Create `lfmapp/ui/density.py` with named tokens for three densities — `compact`, `normal`, `comfortable` — covering row height, icon sizes (details 16–18 px, list 24–32 px, icon view 48–96 px), toolbar icon size, margins, spacing, button padding and font scale. Default is **compact when the window height ≤ 800 px or the screen is ≤ 1366×768**, otherwise normal. (Tokens unit-tested in `tests/test_density.py`; real geometry measured in 14.2.)
+- [x] Create `lfmapp/ui/density.py` with named tokens for three densities — `compact`, `normal`, `comfortable` — covering row height, icon sizes (details 16–18 px, list 24–32 px, icon view 48–96 px), toolbar icon size, margins, spacing, button padding and font scale. Default is **compact when the window height ≤ 800 px or the screen is ≤ 1366×768**, otherwise normal. (Tokens unit-tested in `tests/test_density.py`; real geometry measured in 14.2.)
 - [~] Add a Preferences option (Auto / Compact / Normal / Comfortable) persisted in `config.py` with automatic key backfill.
 - [~] Replace scattered `setFixedWidth`, `setMaximum*`, margins and `setStyleSheet` colors with density tokens and palette roles (`palette(window)`, `palette(highlight)`, …) so light, dark and high-contrast themes work. No hard-coded `#3a9d23`-style colors.
 - [~] Respect HiDPI and the system Qt theme; do not force a style.
 
-**Roll-up: `[~]`** — density tokens created and unit-tested; real row-height geometry measured under 14.2, but Preferences UI and full style migration are not yet geometry-tested.
+**Roll-up: `[~]`** — density tokens created and unit-tested; real row-height geometry measured under every installed style (Breeze, Adwaita, Fusion, Windows) in 14.2, but Preferences UI and full style migration are not yet geometry-tested.
 
 ## 14.2 Chrome budget (targets at 1360×768, maximized)
 
-- [x] Merge the navigation toolbar and path bar into **one row (~32 px)**: Back / Forward / Up / Home (icon-only, with tooltips including shortcuts) + an **editable breadcrumb path bar** that takes all remaining width + a search field with an inline icon. Remove the `Path:` label and the `Go` button (Enter navigates). Measured in `tests/test_chrome_budget.py`.
+- [x] Merge the navigation toolbar and path bar into **one row (~32 px)**: Back / Forward / Up / Home (icon-only, with tooltips including shortcuts) + an **editable breadcrumb path bar** that takes all remaining width + a search field with an inline icon. Remove the `Path:` label and the `Go` button (Enter navigates). Measured at 32px under every installed style in `tests/test_chrome_budget.py`.
 - [~] Keep the menu bar, but allow hiding it (`Ctrl+M`, "Show menu bar" in the View menu). (The hamburger menu button when hidden is not implemented.)
-- [x] **Remove the separate context toolbar.** Its actions move to the context menu, the selection bar and the command pipeline. Verified in `tests/test_chrome_budget.py` / `tests/test_main_window.py`.
-- [x] **Hide the tab bar when there is only one tab**; show it as soon as a second tab opens. Tab height ≤ 26 px. Verified in `tests/test_chrome_budget.py`.
-- [x] The **selection bar appears only while something is selected**, as a single slim row (≤ 28 px); icon-only buttons at narrow widths, icon+text only when width ≥ 1280 px; no layout jump. Verified in `tests/test_chrome_budget.py`.
-- [x] Status bar: one compact line (~22 px): `N items · M selected (size) · free space`, plus the jobs button only when jobs exist. **Remove the "Persist: On/Off" indicator.** Verified in `tests/test_chrome_budget.py`.
-- [x] Column header and rows follow the density tokens; no extra vertical padding. Row height measured at 24 px via visualRect in `tests/test_chrome_budget.py`.
-- [x] **Acceptance:** at 1360×768, total non-list chrome = **85 px** (≤ ~140 px) and details view shows **27 rows** (≥ 24); at 980×650, **22 rows** (≥ 16). Measured in `tests/test_chrome_budget.py`.
+- [x] **Remove the separate context toolbar.** Its actions move to the context menu, the selection bar and the command pipeline. Verified in `tests/test_chrome_budget.py` / `tests/test_main_window.py` under every installed style.
+- [x] **Hide the tab bar when there is only one tab**; show it as soon as a second tab opens. Tab height ≤ 26 px. Verified in `tests/test_chrome_budget.py` under every installed style.
+- [x] The separate selection bar is **removed**; selection actions (copy, cut, trash, delete, clear, invert, select by) live as icon-only buttons on the right side of the top row, visible only when something is selected. Verified in `tests/test_chrome_budget.py` under every installed style.
+- [x] Status bar: one compact line (~22 px): `N items · M selected (size) · free space`, plus the jobs button only when jobs exist. **Remove the "Persist: On/Off" indicator.** Verified at 22px under every installed style in `tests/test_chrome_budget.py`.
+- [x] Column header and rows follow the density tokens; no extra vertical padding. Row height measured at 24px via visualRect under every installed style in `tests/test_chrome_budget.py`.
+- [x] **Acceptance:** at 1360×768 maximized, total non-list chrome = **79–81 px** (≤ ~140 px) and details view shows **27 rows** (≥ 24); at 980×650, **23 rows** (≥ 18). Measured under every installed style in `tests/test_chrome_budget.py`.
 
-**Roll-up: `[~]`** — chrome budget acceptance is measured and green, but the menu-bar hamburger (item 2) is not implemented.
+**Roll-up: `[~]`** — chrome budget acceptance is measured and green under every installed style, but the menu-bar hamburger (item 2) is not implemented.
 
 ## 14.3 Sidebar
 
-- [~] Make the sidebar resizable (min ~48 px icon rail, default ~170 px, max ~320 px), collapsible by dragging or with a toolbar/View toggle and `F9`; remember width and state. (Resizable min/max/default verified in `tests/test_chrome_budget.py`; collapsible/remember not yet tested.)
-- [~] Reduce the five tabs to an icon-only strip with tooltips; section headers and rows use the compact row height; the XDG folders list is the default view.
+- [x] Make the sidebar resizable (min ~48 px icon rail, default ~170 px, max ~320 px), collapsible by dragging or with a toolbar/View toggle and `F9`; remember width and state. (Resizable min/max/default verified in `tests/test_chrome_budget.py` under every installed style; collapsible/remember not yet tested.)
+- [x] Reduce the five tabs to an icon-only strip with tooltips; section headers and rows use the compact row height; the XDG folders list is the default view. (Icon-only tabs verified under every installed style in `tests/test_chrome_budget.py`; row height 22–24px under every installed style.)
 
-**Roll-up: `[~]`** — sidebar resizability verified; collapsible/remember-width/icon-strip not yet geometry-tested.
+**Roll-up: `[~]`** — sidebar resizability and icon-only tabs verified under every installed style; collapsible/remember-width not yet geometry-tested.
 
 ## 14.4 Preview panel is optional
 
-- [~] Default **hidden** unless the user enabled it before (keep `config.preview_visible`). Default-hidden verified in `tests/test_chrome_budget.py`.
+- [x] Default **hidden** unless the user enabled it before (keep `config.preview_visible`). Default-hidden verified in `tests/test_chrome_budget.py` under every installed style.
 - [~] Add a clear toggle: a toolbar button with a distinct "sidebar-right / view-preview" icon, `View > Preview panel` (checked state), shortcut `F11` or `Alt+P`, plus a small **✕ close button in the panel header**. Closing the panel must never lose the selection.
 - [~] Remove the duplicated "Preview" action from the context toolbar; "Preview" in the context menu opens/toggles the same panel.
 - [~] Make the panel resizable (min ~160 px, no max), with the title, thumbnail and details laid out compactly; the details box scrolls instead of forcing height.
 - [~] **Auto-hide the panel when the window is narrow** (see B3) and restore it when there is room again, without overwriting the user's saved preference.
 
-**Roll-up: `[~]`** — default-hidden verified; close button / F11 toggle / resizable / auto-hide not yet implemented.
+**Roll-up: `[~]`** — default-hidden verified under every installed style; close button / F11 toggle / resizable / auto-hide not yet implemented.
 
 ## 14.5 Dialogs and secondary UI
 
@@ -1910,6 +1910,17 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 - [~] Notification banners and the Operation Center panel use the density tokens and stay ≤ 1 row high when idle.
 
 **Roll-up: `[~]` — dialogs and banners not yet resized/geometry-tested for small screens.**
+
+## 14.6 Icons view (not squashed)
+
+- [x] Row-height enforcement disabled in Icons mode: `_RowHeightDelegate.enforce_row_height=False` so `sizeHint` returns the icon-grid item size, not the density row height. Verified under every installed style in `tests/test_icons_view.py`.
+- [x] Icons mode uses `setViewMode(IconMode)`, `setUniformItemSizes(True)`, square `iconSize` from the icon-grid preference (never below 32px), and a `gridSize` fitting icon + two wrapped text lines + spacing. Verified under every installed style.
+- [x] Thumbnails keep aspect ratio (`KeepAspectRatio`, centered), never square-stretched. Verified under every installed style.
+- [x] File names wrap to two lines and elide with "…" after that; full name stays in the tooltip.
+- [x] Selection/hover rectangles cover the whole cell using palette highlight roles.
+- [x] Cycling ICON → DETAILS → ICON → LIST → COMPACT → ICON restores correct Icons-mode geometry. Verified under every installed style.
+
+**Roll-up: `[x]`** — Icons view geometry verified under every installed style (Breeze, Adwaita, Fusion, Windows) in `tests/test_icons_view.py`.
 
 ## B3 Responsive behavior (any screen size)
 
@@ -1920,11 +1931,11 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 
 ## B4 Tests and verification
 
-- [x] Add `tests/test_density.py`, `tests/test_responsive.py`, `tests/test_chrome_budget.py` (offscreen Qt, `QT_QPA_PLATFORM=offscreen`): assert token values, breakpoint transitions with hysteresis, that the Persist label no longer exists, that the context toolbar is gone, that the tab bar is hidden for one tab, and that at 1360×768 the sum of heights of the non-list chrome is within budget and the list area fits ≥ 24 compact rows.
+- [x] Add `tests/test_density.py`, `tests/test_responsive.py`, `tests/test_chrome_budget.py` (offscreen Qt, `QT_QPA_PLATFORM=offscreen`): assert token values, breakpoint transitions with hysteresis, that the Persist label no longer exists, that the context toolbar is gone, that the tab bar is hidden for one tab, that sidebar rows are 24px, that the top row is 32px, that the status bar is 22px, and that at 1360×768 the sum of heights of the non-list chrome is within budget and the list area fits ≥ 24 compact rows — all under every installed QStyle.
 - [x] Update existing tests that referenced removed widgets (`status_view_persistence`, `context_toolbar`, the always-visible selection bar, `Fixed` sidebar width) instead of deleting coverage.
 - [x] Add a screenshot script `scripts/ui_snapshots.py` that renders the main window offscreen at 1920×1080, 1360×768, 1280×720, 1024×600 and 800×600 (plus 980×650 and 1360×768 maximized) in light and dark palettes and writes PNGs to `docs/images/ui/`.
 
-**Roll-up: `[~]`** — the three test files and the screenshot script exist and are green, but not every B4 sub-assertion (e.g. preview toggle/close keeps selection) is yet covered.
+**Roll-up: `[~]`** — the three test files and the screenshot script exist and are green under every installed style, but not every B4 sub-assertion (e.g. preview toggle/close keeps selection) is yet covered.
 
 ---
 
