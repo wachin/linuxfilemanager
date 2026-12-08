@@ -158,7 +158,8 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self.window.copy_selected()
         self._go(dest_folder)
         self.window.paste_from_clipboard()
-        self._wait_created(dest_folder / source.name)
+        self._wait_created(dest_folder / source.name / "readme.md")
+        self._pump_until(self._operations_idle, timeout=15.0)
         self.assertTrue((dest_folder / source.name / "readme.md").exists())
 
     def test_cut_paste_moves_not_copies(self):
@@ -170,6 +171,10 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self._go(dest_folder)
         self.window.paste_from_clipboard()
         self._wait_created(dest_folder / source.name)
+        # A move is copy-then-delete: the destination appears before the
+        # source is removed, so wait for the whole operation to finish.
+        self._pump_until(self._operations_idle, timeout=15.0)
+        self._wait_removed(source)
         self.assertTrue((dest_folder / source.name).exists())
         self.assertFalse(source.exists(), "cut+paste must move, not copy")
 
