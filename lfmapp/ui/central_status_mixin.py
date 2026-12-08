@@ -20,7 +20,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from lfmapp.controllers import SelectionController
 from lfmapp.ui.icons import app_icon
 
 
@@ -45,8 +44,6 @@ class CentralWidgetStatusBarMixin:
         central_layout.setContentsMargins(2, 2, 2, 2)
         central_layout.setSpacing(4)
         central_layout.addWidget(self.tabbar)
-        self.selection_bar = None
-        self.build_selection_bar(central_layout)
         central_layout.addWidget(self.splitter, 1)
         self.build_notification_area(central_layout)
         self.build_operation_center_panel(central_layout)
@@ -75,43 +72,46 @@ class CentralWidgetStatusBarMixin:
         statusbar.addPermanentWidget(self.status_space, 1)
 
     def update_statusbar(self):
-        """Update status bar with current folder info."""
+        """Update status bar with current folder info.
+
+        Single compact line: ``N items | M selected (size) | free space``.
+        """
         current = self.workspace.current_path()
         if not current:
             return
 
-        # Item count
+        # Item count + selection + free space, combined in one label.
         try:
             count = sum(1 for _ in current.iterdir())
-            self.status_items.setText(self.tr("  {count} items").format(count=count))
         except (PermissionError, FileNotFoundError, OSError):
-            # The current folder may have been removed or renamed while it was
-            # displayed (e.g. during an operation on the parent); never crash
-            # the status refresh because of a vanished path.
-            self.status_items.setText(self.tr("  (unavailable)"))
+            count = None
 
-        # Selection info (derived by the selection controller, Fase 1.1)
+        parts = []
+        if count is not None:
+            parts.append(self.tr("{count} items").format(count=count))
+
         selected = self.workspace.selected_paths()
         if selected:
+            from lfmapp.controllers import SelectionController
+
             summary = SelectionController.summarize(selected)
             total_size = summary.total_file_size()
             size_str = self._human_size(total_size) if total_size else ""
-            self.status_selection.setText(
-                self.tr("  {count} selected  {size}").format(count=summary.count, size=size_str)
-            )
-        else:
-            self.status_selection.setText("")
+            parts.append(self.tr("{count} selected{size}").format(count=summary.count, size=(" (" + size_str + ")" if size_str else "")))
 
-        # Disk space
         try:
             usage = shutil.disk_usage(str(current))
             free_str = self._human_size(usage.free)
-            total_str = self._human_size(usage.total)
-            self.status_space.setText(
-                self.tr("  {free} free of {total}  ").format(free=free_str, total=total_str)
-            )
+            parts.append(self.tr("{free} free").format(free=free_str))
         except OSError:
-            self.status_space.setText("")
+            pass
+
+        text = " | ".join(parts)
+        self.status_items.setText(" " + text if text else "")
+
+        # Hide the other two labels now that their info is merged above.
+        self.status_selection.setText("")
+        self.status_space.setText("")
 
     @staticmethod
     def _human_size(size: int) -> str:

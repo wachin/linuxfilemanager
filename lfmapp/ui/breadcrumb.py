@@ -15,6 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
@@ -48,7 +49,8 @@ class BreadcrumbPathBar(QWidget):
         self._button_layout = QHBoxLayout(self._button_area)
         self._button_layout.setContentsMargins(0, 0, 0, 0)
         self._button_layout.setSpacing(4)
-        layout.addWidget(self._button_area, 1)
+        # stretch=0 so segments pack to the LEFT; no huge gaps.
+        layout.addWidget(self._button_area, 0)
 
         # Edit mode: a line edit that replaces the buttons while active.
         self._edit = QLineEdit(self)
@@ -118,18 +120,25 @@ class BreadcrumbPathBar(QWidget):
                 widget.deleteLater()
 
         sep = self.tr("›")
+        n = len(self._segments)
         for i, (label, p) in enumerate(self._segments):
-            btn = QPushButton(label, self._button_area)
+            is_last = i == n - 1
+            # Ellipsize long middle segment labels so the path bar stays compact.
+            display = label
+            if not is_last and len(label) > 12:
+                display = label[:6] + "\u2026" + label[-4:]
+            btn = QPushButton(display, self._button_area)
             btn.setFlat(True)
             btn.setToolTip(str(p))
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            if i == len(self._segments) - 1:
+            if is_last:
                 btn.setEnabled(False)  # current location is not navigable
-            btn.clicked.emit  # noqa: B018 (keep reference)
-            # Use a closure so the captured path is correct.
+                font = btn.font()
+                font.setBold(True)
+                btn.setFont(font)
             btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
             self._button_layout.addWidget(btn)
-            if i < len(self._segments) - 1:
+            if i < n - 1:
                 dot = QPushButton(sep, self._button_area)
                 dot.setFlat(True)
                 dot.setEnabled(False)

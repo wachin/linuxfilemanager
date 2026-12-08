@@ -155,6 +155,7 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
         self.tabbar = QTabBar()
         self.tabbar.setDocumentMode(True)
+        self.tabbar.setExpanding(False)  # tabs sized to text, not stretched
         self.tabbar.setMaximumHeight(26)
         self.tabbar.setMovable(False)
         self.tabbar.setTabsClosable(True)

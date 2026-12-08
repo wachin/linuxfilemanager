@@ -378,35 +378,7 @@ class ViewControlsMixin:
         )
         self.update_statusbar()
 
-    # ─── Batch action bar (Phase 6.1) ──────────────────────────
 
-    def build_selection_bar(self, central_layout):
-        """Create the batch action bar (hidden until a selection exists)."""
-        from lfmapp.ui.selection_bar import SelectionBar
-
-        self.selection_bar = SelectionBar(self)
-        central_layout.insertWidget(1, self.selection_bar)
-        self.selection_bar.copy_requested.connect(self.copy_selected)
-        self.selection_bar.cut_requested.connect(self.cut_selected)
-        self.selection_bar.trash_requested.connect(self.trash_selected)
-        self.selection_bar.delete_requested.connect(self.delete_selected)
-        self.selection_bar.rename_requested.connect(self.rename_selected_dialog)
-        self.selection_bar.invert_requested.connect(self.invert_selection)
-        self.selection_bar.select_by_requested.connect(self.select_by_dialog)
-        self.selection_bar.clear_requested.connect(self.deselect_all)
-
-    def update_selection_bar(self):
-        """Refresh the batch bar's summary and visibility from the selection."""
-        bar = getattr(self, "selection_bar", None)
-        if bar is None:
-            return
-        from lfmapp.controllers import SelectionController
-
-        summary = SelectionController.summarize(self.workspace.selected_paths())
-        size_text = ""
-        if summary.file_count:
-            size_text = self._human_size(summary.total_file_size())
-        bar.update_for(summary.file_count, summary.folder_count, size_text)
 
     # ─── Trash Operations ──────────────────────────────────────
 

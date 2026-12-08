@@ -145,10 +145,13 @@ class Sidebar(QWidget):
 
     def _add_tab(self, section_list: QListWidget, title_label: QLabel, title: str, icon: QIcon):
         page = self._create_tab_page(title_label, section_list)
-        index = self.tab_widget.addTab(page, icon, title)
+        # Icon-only tabs: no visible text (text overlaps the icon in Breeze/
+        # Adwaita).  Keep the title as tooltip and accessible name.
+        index = self.tab_widget.addTab(page, icon, "")
         self.tab_widget.tabBar().setTabToolTip(index, title)
-        # Accessibility: the tab bar paints icons only but keeps the tab text,
-        # which assistive tech reads as the tab name; also name the list, the
+        self.tab_widget.tabBar().setTabText(index, "")
+        # Accessibility: the tab bar paints icons only; the list name is the
+        # accessible name read by assistive tech.  Also name the list, the
         # section heading and the tab bar container.
         self.tab_widget.tabBar().setAccessibleName(self.tr("Sidebar sections"))
         section_list.setAccessibleName(title)
