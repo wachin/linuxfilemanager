@@ -18,6 +18,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtWidgets import QApplication
 
+from tests.helpers import close_main_window
+
 import lfmapp.core.config as config_module
 
 
@@ -140,7 +142,7 @@ class ShortcutsCommandRegistrationTests(unittest.TestCase):
         self.window = MainWindow(self.config)
 
     def tearDown(self):
-        self.window.close()
+        close_main_window(self.window)
         QApplication.processEvents()
         config_module.CONFIG_DIR = Path(os.path.expanduser("~/.local/share/linux-file-manager"))
         config_module.CONFIG_FILE = config_module.CONFIG_DIR / "config.json"

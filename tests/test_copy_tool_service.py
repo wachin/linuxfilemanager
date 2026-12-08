@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication
 from lfmapp.core import config as config_module
 from lfmapp.core.config import Config
 from lfmapp.services.copy_tool_service import CopyToolService, UltracopierBackend
+from tests.helpers import close_main_window
 
 _app = None
 
@@ -187,7 +188,7 @@ class MainWindowUltracopierDelegationTests(unittest.TestCase):
                 # Clipboard kept for copy mode
                 self.assertEqual(window._clipboard_mode, "copy")
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
     def test_paste_delegates_move_and_clears_clipboard(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -211,7 +212,7 @@ class MainWindowUltracopierDelegationTests(unittest.TestCase):
                 self.assertEqual(window._clipboard_paths, [])
                 self.assertIsNone(window._clipboard_mode)
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
     def test_native_default_keeps_worker_flow(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -232,7 +233,7 @@ class MainWindowUltracopierDelegationTests(unittest.TestCase):
                 self.assertEqual(launched, [])
                 register_mock.assert_called_once()
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
     def test_explicit_copy_with_ultracopier_asks_destination(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -252,7 +253,7 @@ class MainWindowUltracopierDelegationTests(unittest.TestCase):
                     launched, [["ultracopier", "cp", str(source), "?"]]
                 )
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
 
 if __name__ == "__main__":

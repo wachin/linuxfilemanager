@@ -11,8 +11,28 @@ Provides a pytest fixture that builds a realistic temporary tree with:
 import os
 import stat
 import sys
+from unittest.mock import patch
 
 import pytest
+from PyQt6.QtWidgets import QMessageBox
+
+
+@pytest.fixture(autouse=True)
+def _non_blocking_message_boxes():
+    """Safety net: make every QMessageBox static method non-blocking in tests.
+
+    Any forgotten modal dialog (e.g. closeEvent's "Operations in progress"
+    confirmation) returns a default button immediately instead of hanging the
+    suite. Tests that need to assert dialog behavior patch QMessageBox
+    themselves; this fixture only guarantees no test can block forever.
+    """
+    with (
+        patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes),
+        patch.object(QMessageBox, "warning", return_value=QMessageBox.StandardButton.Ok),
+        patch.object(QMessageBox, "information", return_value=QMessageBox.StandardButton.Ok),
+        patch.object(QMessageBox, "critical", return_value=QMessageBox.StandardButton.Ok),
+    ):
+        yield
 
 
 def _make_tree(root):

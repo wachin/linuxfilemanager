@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.main_window import MainWindow
+from tests.helpers import close_main_window, _operations_idle
 
 _APP = None
 
@@ -56,24 +57,11 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self.window = MainWindow()
 
     def _operations_idle(self) -> bool:
-        w = self.window
-        active = getattr(w, "_active_workers", None)
-        queue = getattr(w, "_operation_queue", None)
-        pending = getattr(queue, "pending_count", 0) if queue is not None else 0
-        return not active and not pending
+        return _operations_idle(self.window)
 
     def tearDown(self):
-        if self.window is not None:
-            # closeEvent asks for confirmation (modal QMessageBox) while file
-            # operations are still running; wait for them so the dialog never
-            # appears, and answer "Yes" if it still does so the test cannot hang.
-            self._pump_until(self._operations_idle, timeout=15.0)
-            with patch(
-                "PyQt6.QtWidgets.QMessageBox.question",
-                return_value=QMessageBox.StandardButton.Yes,
-            ):
-                self.window.close()
-            self.window = None
+        close_main_window(self.window)
+        self.window = None
         config_module.CONFIG_DIR = self._old_dir
         config_module.CONFIG_FILE = self._old_file
         self._tmp.cleanup()

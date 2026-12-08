@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import QApplication
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.notification_banner import NotificationBanner
+from tests.helpers import close_main_window
 
 _APP = None
 
@@ -103,7 +104,7 @@ class NotificationsMixinTests(unittest.TestCase):
         QApplication.processEvents()
 
     def tearDown(self):
-        self.window.close()
+        close_main_window(self.window)
         QApplication.processEvents()
         config_module.CONFIG_DIR = Path(os.path.expanduser("~/.local/share/linux-file-manager"))
         config_module.CONFIG_FILE = config_module.CONFIG_DIR / "config.json"

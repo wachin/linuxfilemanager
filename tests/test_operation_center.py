@@ -13,6 +13,7 @@ from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from lfmapp.core import config as config_module
+from tests.helpers import close_main_window
 
 _app = None
 
@@ -64,7 +65,7 @@ class OperationCenterTestCase(unittest.TestCase):
         from lfmapp.ui.main_window import MainWindow
 
         self.window = MainWindow()
-        self.addCleanup(self.window.deleteLater)
+        self.addCleanup(close_main_window, self.window)
         # Prevent real QThread starts: the queue records jobs but never runs them.
         self.enqueued = []
         self.patcher = patch.object(

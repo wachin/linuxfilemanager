@@ -16,6 +16,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtWidgets import QApplication
 
+from tests.helpers import close_main_window
+
 from lfmapp.services.duplicate_finder_service import (
     DuplicateFinderWorker,
     DuplicateGroup,
@@ -461,6 +463,7 @@ class DuplicateFinderMenuTests(unittest.TestCase):
                     f"'Find Duplicates...' not in Tools menu: {labels}",
                 )
             finally:
+                close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 

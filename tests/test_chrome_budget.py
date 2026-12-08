@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QApplication
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.main_window import MainWindow
+from tests.helpers import close_main_window
 
 
 @pytest.fixture
@@ -34,7 +35,7 @@ def window(app, tmp_path):
         yield win
     finally:
         if win is not None:
-            win.close()
+            close_main_window(win)
         config_module.CONFIG_DIR = old_dir
         config_module.CONFIG_FILE = old_file
 

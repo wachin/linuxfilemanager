@@ -15,6 +15,7 @@ from lfmapp.controllers import SearchOutcome
 from lfmapp.ui.about_dialog import AboutDialog
 from lfmapp.ui.command_palette_dialog import CommandPaletteDialog
 from lfmapp.ui.main_window import MainWindow
+from tests.helpers import close_main_window
 from lfmapp.services.operation_history import RenameOperation
 
 
@@ -97,7 +98,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIsNotNone(window._vault_service)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -116,6 +117,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Medium", actions)
                 self.assertIn("Large", actions)
             finally:
+                close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -136,7 +138,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Previous Tab", actions)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -157,7 +159,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertFalse(window.redo_action.isEnabled())
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -180,7 +182,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertFalse(hasattr(MainWindow, "contextual_type_for_path"))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -199,7 +201,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(window.preview_action.text(), "Preview panel")
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -239,7 +241,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(window.history, [second])
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -256,7 +258,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Preferences...", actions)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -279,7 +281,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Large", registered_titles)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -303,7 +305,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(window.shortcut_map.collisions, {})
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -327,7 +329,7 @@ class MainWindowMenuTests(unittest.TestCase):
                     self.assertIn("command_id", entry)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -361,7 +363,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn(str(first), recent_command.get("alias", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -385,7 +387,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Share with", {command["category"] for command in commands})
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -420,7 +422,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("project", aliases.get("✓ project", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -451,7 +453,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("share", aliases.get("Fake Share App", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -481,7 +483,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Move to...", titles)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -502,7 +504,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Paste", titles)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -524,7 +526,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("Refresh", titles)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -550,7 +552,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("home", home_command.get("alias", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -578,7 +580,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn(str(bookmark_path), command.get("alias", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -608,7 +610,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn(str(recent_dir), command.get("alias", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -629,7 +631,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(command["title"], title)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -649,7 +651,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 ))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -670,7 +672,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("quick access", command.get("alias", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -699,7 +701,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertIn("share", aliases.get("Fake App", []))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -797,7 +799,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertTrue(window.config.ui_font_italic)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -831,7 +833,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 open_terminal.assert_called_once_with(root)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -855,7 +857,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(window.workspace.current_path(), startup_folder)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -876,7 +878,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(window.workspace.current_path(), Path.home())
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -916,7 +918,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertFalse(registry.enabled("clip.paste", {"clipboard_mode": None}))
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -961,7 +963,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertEqual(len(controller.results), 10)
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
@@ -1000,7 +1002,7 @@ class MainWindowMenuTests(unittest.TestCase):
                 self.assertTrue(window.paste_action.isEnabled())
             finally:
                 if window is not None:
-                    window.close()
+                    close_main_window(window)
                 config_module.CONFIG_DIR = old_config_dir
                 config_module.CONFIG_FILE = old_config_file
 
