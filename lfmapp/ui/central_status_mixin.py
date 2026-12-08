@@ -61,10 +61,13 @@ class CentralWidgetStatusBarMixin:
         self.status_selection = QLabel()
         self.status_space = QLabel()
 
-        # The "Persist: On/Off" pill is removed (Phase 14.2). Folder view
-        # persistence stays reachable from View > Remember folder view and
-        # Preferences; its tooltip/help text lives there.
+        # Compact single-line status bar (<= 22 px): no padding, no pill.
+        # Folder view persistence stays reachable from View > Remember folder
+        # view and Preferences; its tooltip/help text lives there.
+        for label in (self.status_items, self.status_selection, self.status_space):
+            label.setContentsMargins(0, 0, 0, 0)
         statusbar = self.statusBar()
+        statusbar.setContentsMargins(2, 0, 2, 0)
         self.jobs_status_button = self.build_jobs_status_button()
         statusbar.addPermanentWidget(self.jobs_status_button)
         statusbar.addPermanentWidget(self.status_items, 1)

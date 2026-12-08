@@ -146,6 +146,7 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText(self.tr("Search current folder..."))
+        self.search_edit.setAccessibleName(self.tr("Search inside this folder"))
         self.search_edit.returnPressed.connect(self.on_search_requested)
 
         self.breadcrumb = BreadcrumbPathBar()
@@ -153,6 +154,7 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
         self.tabbar = QTabBar()
         self.tabbar.setDocumentMode(True)
+        self.tabbar.setMaximumHeight(26)
         self.tabbar.setMovable(False)
         self.tabbar.setTabsClosable(True)
         self.tabbar.currentChanged.connect(self.on_tab_changed)

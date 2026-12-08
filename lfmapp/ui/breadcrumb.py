@@ -60,7 +60,12 @@ class BreadcrumbPathBar(QWidget):
         layout.addWidget(self._edit, 1)
 
         self._home_button = None
+        self._set_accessible_names()
         self.set_path(Path.home())
+
+    def _set_accessible_names(self) -> None:
+        self.setAccessibleName(self.tr("Current folder path"))
+        self._edit.setAccessibleName(self.tr("Current folder path"))
 
     # ── public API ──────────────────────────────────────────────
 

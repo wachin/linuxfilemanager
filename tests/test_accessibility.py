@@ -117,7 +117,7 @@ class WidgetAccessibleNamesTests(unittest.TestCase):
         cfg = Config()
         cfg.data["first_run_done"] = True
         w = MainWindow(cfg)
-        self.assertEqual(w.path_edit.accessibleName(), "Current folder path")
+        self.assertEqual(w.breadcrumb.accessibleName(), "Current folder path")
         self.assertEqual(w.search_edit.accessibleName(), "Search inside this folder")
         w.close()
         QApplication.processEvents()

@@ -135,8 +135,11 @@ class Sidebar(QWidget):
         page = QWidget(self)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        layout.addWidget(title_label)
+        layout.setSpacing(0)
+        # The section title label is intentionally NOT added to the layout:
+        # the tab bar already carries the section name (e.g. "Quick Access"),
+        # so a second title row would waste vertical space.  The label is
+        # kept only to stake an accessible name on the list.
         layout.addWidget(section_list)
         return page
 
@@ -175,10 +178,10 @@ class Sidebar(QWidget):
             QListWidget {
                 border: none;
                 background: palette(base);
-                padding: 4px 0;
+                padding: 0;
             }
             QListWidget::item {
-                padding: 4px 8px;
+                padding: 2px 6px;
             }
             QListWidget::item:selected {
                 background: palette(highlight);
