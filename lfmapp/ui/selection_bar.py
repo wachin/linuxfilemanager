@@ -2,22 +2,28 @@
 
 A slim horizontal strip that reports "N files · M folders · SIZE" and offers
 the operations that act on that set: Copy, Cut, Trash, Delete, Rename,
-Invert, Select By… and a Clear.  It appears just under the tabs whenever the
-effective selection is non-empty and hides itself otherwise, so it never
-takes space when there is nothing to batch.
+Invert, Select By… and a Clear.  It appears only while the effective
+selection is non-empty and hides itself otherwise, so it never takes space
+when there is nothing to batch.
 
-The bar is intentionally thin: it emits signals and delegates every action to
-MainWindow's existing operation methods (the same ones the menu / toolbar /
-context menu / palette use), so all surfaces keep consuming the same action
-registry and selection source (per the architecture rules).
+Phase 14.4 density:
+- Single row, height <= 28 px (compact density row height + small margins).
+- Buttons are icon-only by default (their label lives in the tooltip); icon +
+  text is shown only when the bar is wide enough (>= 1280 px).
+- No layout jump when it appears: it is hidden with zero height when there is
+  no selection, and shown overlay-style above the list without resizing it.
 """
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import pyqtSignal, QSize, Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy
 
+from lfmapp.ui.density import tokens_for
 from lfmapp.ui.icons import app_icon
+
+# Buttons switch from icon-only to icon+text once the bar is this wide.
+TEXT_THRESHOLD = 1280
 
 
 class SelectionBar(QFrame):
@@ -36,41 +42,61 @@ class SelectionBar(QFrame):
         super().__init__(parent)
         self.setObjectName("selectionBar")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setStyleSheet(
-            "QFrame#selectionBar { background: rgba(96,140,190,0.20); "
-            "border-radius: 6px; }"
-            "QLabel { padding: 0 6px; }"
-        )
+        # Compact height: row height (24 px) + small margins => <= 28 px.
+        self.setFixedHeight(tokens_for("compact").row_height + 4)
+        self._show_text = False
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 4, 8, 4)
-        layout.setSpacing(6)
+        layout.setContentsMargins(6, 2, 6, 2)
+        layout.setSpacing(4)
 
         self.summary_label = QLabel("")
         self.summary_label.setAccessibleName(self.tr("Selection summary"))
         layout.addWidget(self.summary_label)
         layout.addStretch(1)
 
-        self.select_by_button = self._button(self.tr("Select By…"), self.select_by_requested, "edit-select-all")
-        self.invert_button = self._button(self.tr("Invert"), self.invert_requested, "object-flip-horizontal")
-        self.copy_button = self._button(self.tr("Copy"), self.copy_requested, "edit-copy")
-        self.cut_button = self._button(self.tr("Cut"), self.cut_requested, "edit-cut")
-        self.rename_button = self._button(self.tr("Rename"), self.rename_requested, "edit-rename")
-        self.trash_button = self._button(self.tr("Trash"), self.trash_requested, "user-trash")
-        self.delete_button = self._button(self.tr("Delete"), self.delete_requested, "edit-delete")
-        self.clear_button = self._button(self.tr("Clear"), self.clear_requested, "dialog-cancel")
+        self._buttons = []
+        self._add_button("Select By…", self.select_by_requested, "edit-select-all", self.tr("Select by criteria…"))
+        self._add_button("Invert", self.invert_requested, "object-flip-horizontal", self.tr("Invert selection"))
+        self._add_button("Copy", self.copy_requested, "edit-copy", self.tr("Copy"))
+        self._add_button("Cut", self.cut_requested, "edit-cut", self.tr("Cut"))
+        self._add_button("Rename", self.rename_requested, "edit-rename", self.tr("Rename"))
+        self._add_button("Trash", self.trash_requested, "user-trash", self.tr("Move to Trash"))
+        self._add_button("Delete", self.delete_requested, "edit-delete", self.tr("Delete permanently"))
+        self._add_button("Clear", self.clear_requested, "dialog-cancel", self.tr("Clear selection"))
 
         self.hide()
 
-    def _button(self, text, signal, icon_name) -> QPushButton:
-        btn = QPushButton(text, self)
-        icon = app_icon(icon_name)
-        if not icon.isNull():
-            btn.setIcon(icon)
+    # ── internals ───────────────────────────────────────────────
+
+    def _add_button(self, text, signal, icon_name, tooltip) -> QPushButton:
+        btn = QPushButton(self)
         btn.setFlat(True)
+        btn.setToolTip(tooltip)
+        btn.setIcon(app_icon(icon_name))
+        btn.setIconSize(QSize(16, 16))
+        btn.setText("")
         btn.clicked.connect(lambda _=False, s=signal: s.emit())
+        self._buttons.append((btn, text))
         self.layout().addWidget(btn)
         return btn
+
+    def _apply_text_mode(self, show_text: bool) -> None:
+        if show_text == self._show_text:
+            return
+        self._show_text = show_text
+        for btn, text in self._buttons:
+            btn.setText(text if show_text else "")
+
+    def resizeEvent(self, event):  # noqa: N802
+        super().resizeEvent(event)
+        self._apply_text_mode(self.width() >= TEXT_THRESHOLD)
+
+    def showEvent(self, event):  # noqa: N802
+        super().showEvent(event)
+        self._apply_text_mode(self.width() >= TEXT_THRESHOLD)
+
+    # ── public API ──────────────────────────────────────────────
 
     def update_for(self, file_count: int, folder_count: int, size_text: str) -> None:
         """Refresh the summary text and visibility from a selection summary."""
@@ -89,6 +115,6 @@ class SelectionBar(QFrame):
         self.summary_label.setText(text)
         self.summary_label.setAccessibleName(text)
         self.setAccessibleName(self.tr("Batch actions: {text}").format(text=text))
-        # Permanent destructive actions are gated by the caller (registry);
-        # the bar always shows them and lets MainWindow decide enablement.
+        # Re-evaluate text mode now that the bar is visible.
+        self._apply_text_mode(self.width() >= TEXT_THRESHOLD)
         self.show()
