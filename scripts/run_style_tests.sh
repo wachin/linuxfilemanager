@@ -36,7 +36,7 @@ RUN_PYTEST() {
     echo "=== Running geometry tests with style=${style} ${theme:+theme=${theme}} ==="
     eval "${env_vars}" python3 -m pytest -m geometry -q -p no:cacheprovider \
         "--timeout=${TIMEOUT}" "--timeout-method=thread" \
-        --durations=10 tests/
+        --durations=15 tests/
 }
 
 # Determine installed styles.
