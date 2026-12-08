@@ -3,7 +3,15 @@
 A single, editable breadcrumb control that replaces the old separate path row.
 It renders the current path as clickable segment buttons (clicking a segment
 navigates to that level) and offers an editable text mode activated by
-clicking the empty area or pressing :kbd:`Ctrl+L`; :kbd:`Enter` navigates.
+clicking the empty area, pressing :kbd:`Ctrl+L`, or pressing :kbd:`F6`; 
+:kbd:`Enter` navigates.
+
+Two styles are supported via :attr:`config.address_bar_style`:
+
+* **breadcrumbs** (default): clickable segments with an optional pencil button
+  to enter edit mode.
+* **text_field**: a permanent editable line edit showing the full path at all
+  times;  :kbd:`Enter` navigates, :kbd:`Esc` restores the current path.
 
 The control stays in one row (~32 px) together with the navigation buttons
 and the search field, so the top chrome is a single slim bar instead of a
@@ -12,11 +20,13 @@ toolbar plus a separate path row.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
+    QCompleter,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
@@ -39,6 +49,7 @@ class BreadcrumbPathBar(QWidget):
         self.setObjectName("breadcrumbPathBar")
         self._current_path = Path.home()
         self._segments: list[tuple[str, Path]] = []  # (label, absolute path)
+        self._style = "breadcrumbs"  # "breadcrumbs" or "text_field"
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(2, 0, 2, 0)
@@ -52,6 +63,16 @@ class BreadcrumbPathBar(QWidget):
         # stretch=0 so segments pack to the LEFT; no huge gaps.
         layout.addWidget(self._button_area, 0)
 
+        # Pencil button: enters edit mode in breadcrumbs style.
+        self._pencil_button = QToolButton(self)
+        self._pencil_button.setIcon(app_icon("document-edit", "edit"))
+        self._pencil_button.setToolTip(self.tr("Edit path (Ctrl+L / F6)"))
+        self._pencil_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._pencil_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self._pencil_button.clicked.connect(self.enter_edit_mode)
+        self._pencil_button.hide()
+        self._button_layout.addWidget(self._pencil_button)
+
         # Edit mode: a line edit that replaces the buttons while active.
         self._edit = QLineEdit(self)
         self._edit.setPlaceholderText(self.tr("Type a folder path..."))
@@ -61,7 +82,11 @@ class BreadcrumbPathBar(QWidget):
         self._edit.hide()
         layout.addWidget(self._edit, 1)
 
-        self._home_button = None
+        # Completer for the edit field (filesystem directories).
+        self._completer = QCompleter(self)
+        self._completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self._edit.setCompleter(self._completer)
+
         self._set_accessible_names()
         self.set_path(Path.home())
 
@@ -71,22 +96,41 @@ class BreadcrumbPathBar(QWidget):
 
     # ── public API ──────────────────────────────────────────────
 
+    def set_style(self, style: str) -> None:
+        """Switch between "breadcrumbs" and "text_field" modes."""
+        self._style = style
+        if style == "text_field":
+            self._button_area.hide()
+            self._pencil_button.hide()
+            self._edit.setText(str(self._current_path))
+            self._edit.show()
+        else:
+            self._edit.hide()
+            self._button_area.show()
+            self._pencil_button.show()
+        self.updateGeometry()
+
     def set_path(self, path: Path) -> None:
-        """Display *path* as breadcrumb segments."""
+        """Display *path* as breadcrumb segments (or as text in text-field
+        mode)."""
         path = Path(path).expanduser()
         if not path.exists():
             return
         self._current_path = path
         self._segments = self._build_segments(path)
-        self._rebuild_buttons()
-        self._edit.setText(str(path))
+        if self._style == "text_field":
+            self._edit.setText(str(path))
+        else:
+            self._rebuild_buttons()
+            self._edit.setText(str(path))
 
     def current_path(self) -> Path:
         return self._current_path
 
     def enter_edit_mode(self) -> None:
-        """Switch to the editable text mode (Ctrl+L or click on empty area)."""
+        """Switch to the editable text mode (Ctrl+L / F6 / pencil button)."""
         self._button_area.hide()
+        self._pencil_button.hide()
         self._edit.setText(str(self._current_path))
         self._edit.show()
         self._edit.setFocus()
@@ -94,10 +138,37 @@ class BreadcrumbPathBar(QWidget):
 
     def leave_edit_mode(self) -> None:
         self._edit.hide()
-        self._button_area.show()
+        if self._style == "breadcrumbs":
+            self._button_area.show()
+            self._pencil_button.show()
         self._button_area.setFocus()
 
     # ── internal ────────────────────────────────────────────────
+    def _resolve_path(self, text: str) -> Path | None:
+        """Resolve a user-typed path to an absolute Path, or None if invalid.
+
+        Handles ``~``, environment variables, relative paths and ``file://``
+        URLs.  Returns None if the path does not exist or is not a directory.
+        """
+        text = text.strip()
+        if not text:
+            return None
+        # file:// URL support
+        if text.startswith("file://"):
+            text = text[7:]
+        # Expand environment variables and ~
+        text = os.path.expandvars(text)
+        text = os.path.expanduser(text)
+        target = Path(text)
+        if not target.is_absolute():
+            target = Path.cwd() / target
+        try:
+            target = target.resolve()
+        except (OSError, ValueError):
+            return None
+        if not target.exists() or not target.is_dir():
+            return None
+        return target
 
     def _build_segments(self, path: Path) -> list[tuple[str, Path]]:
         segments: list[tuple[str, Path]] = []
@@ -149,13 +220,22 @@ class BreadcrumbPathBar(QWidget):
         if not text:
             self.leave_edit_mode()
             return
-        target = Path(text).expanduser()
-        if target.exists() and target.is_dir():
+        target = self._resolve_path(text)
+        if target is not None:
             self.path_activated.emit(target)
+        else:
+            # Invalid path: keep the old path and show a non-modal message.
+            from PyQt6.QtWidgets import QToolTip
+
+            QToolTip.showText(
+                self._edit.mapToGlobal(self._edit.rect().bottomRight()),
+                self.tr("Invalid path: ") + text,
+                self._edit,
+            )
         self.leave_edit_mode()
 
     def focusInEvent(self, event):  # noqa: N802
         # Clicking the empty area of the breadcrumb activates edit mode.
         super().focusInEvent(event)
-        if not self._edit.isVisible():
+        if self._style == "breadcrumbs" and not self._edit.isVisible():
             self.enter_edit_mode()

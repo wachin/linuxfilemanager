@@ -14,7 +14,12 @@ import sys
 from unittest.mock import patch
 
 import pytest
+from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox, QStyleFactory
+
+# ---------------------------------------------------------------------------
+# Cross-style geometry testing
+# ---------------------------------------------------------------------------
 
 # Styles used for geometry/cross-style tests.  Only styles actually installed
 # in Qt are exercised; the list is intersected with QStyleFactory.keys().
@@ -27,41 +32,75 @@ def cross_style_names():
     return [s for s in _CROSS_STYLE_CANDIDATES if s.lower() in available]
 
 
-@pytest.fixture(params=cross_style_names(), ids=lambda s: f"style={s}")
-def style(request):
-    """Parametrized fixture: runs the test under each installed QStyle.
+# Read LFM_TEST_STYLE once at import time.  scripts/run_style_tests.sh sets
+# this to a single QStyleFactory key and runs pytest once per style, so the
+# style is applied exactly once at process start -- before any widget exists --
+# instead of being flipped per test (which caused segfaults and event-loop
+  # slowdowns under pytest-qt).
+_LFM_TEST_STYLE = os.environ.get("LFM_TEST_STYLE", "").strip()
 
-    Applies ``QApplication.setStyle(...)`` before the test runs and restores
-    the previous style afterwards, so geometry measurements are taken under
-    the real platform style (Breeze/Adwaita/Fusion/Windows) rather than only
-    under Qt's default offscreen style.
-    """
-    name = request.param
+
+def pytest_configure(config):
+    """Apply the test style (from LFM_TEST_STYLE) once at startup, before any
+    widgets exist.  Also register the ``geometry`` marker."""
+    config.addinivalue_line("markers", "geometry(name): geometry test that should only run under the named style (or under LFM_TEST_STYLE if no name is given).")
+    if _LFM_TEST_STYLE:
+        app = QApplication.instance()
+        if app is None:
+            app = QApplication([])
+        style = QStyleFactory.create(_LFM_TEST_STYLE)
+        if style is not None:
+            app.setStyle(style)
+
+
+def current_style_name():
+    """Return the objectName of the current QApplication style."""
     app = QApplication.instance()
-    previous = app.style().objectName()
-    app.setStyle(name)
-    try:
-        yield name
-    finally:
-        app.setStyle(previous)
+    if app is None:
+        return ""
+    return app.style().objectName()
 
+
+@pytest.fixture
+def geometry_style(request):
+    """Fixture for geometry tests: skip unless the current process style matches
+    the marker argument (or LFM_TEST_STYLE if no argument is given)."""
+    marker = request.node.get_closest_marker("geometry")
+    if marker is None:
+        yield
+        return
+    requested = marker.args[0] if marker.args else _LFM_TEST_STYLE
+    current = current_style_name()
+    if requested and requested.lower() != current.lower():
+        pytest.skip(f"geometry test for style {requested!r}, current style is {current!r}")
+    yield
+
+
+# ---------------------------------------------------------------------------
+# Leak guard: after every test, close all top-level widgets and fail if any
+# visible top-level widget remains (catches leaked dialogs/windows that would
+# be re-polished on the next style change and cause segfaults / event storms).
+# ---------------------------------------------------------------------------
 
 @pytest.fixture(autouse=True)
-def _non_blocking_message_boxes():
-    """Safety net: make every QMessageBox static method non-blocking in tests.
-
-    Any forgotten modal dialog (e.g. closeEvent's "Operations in progress"
-    confirmation) returns a default button immediately instead of hanging the
-    suite. Tests that need to assert dialog behavior patch QMessageBox
-    themselves; this fixture only guarantees no test can block forever.
-    """
-    with (
-        patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes),
-        patch.object(QMessageBox, "warning", return_value=QMessageBox.StandardButton.Ok),
-        patch.object(QMessageBox, "information", return_value=QMessageBox.StandardButton.Ok),
-        patch.object(QMessageBox, "critical", return_value=QMessageBox.StandardButton.Ok),
-    ):
-        yield
+def _leak_guard():
+    """Close and deleteLater all top-level widgets after each test, then fail
+    if any visible top-level widget remains."""
+    yield
+    app = QApplication.instance()
+    if app is None:
+        return
+    # Close every visible top-level widget created during the test.
+    for w in list(app.topLevelWidgets()):
+        if w.isVisible():
+            w.close()
+    app.processEvents()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    leaked = [w for w in app.topLevelWidgets() if w.isVisible()]
+    if leaked:
+        names = ", ".join(f"{w!r} ({w.objectName()})" for w in leaked)
+        pytest.fail(f"Leaked visible top-level widget(s) after test: {names}")
 
 
 def _make_tree(root):

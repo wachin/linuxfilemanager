@@ -152,6 +152,8 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
         self.breadcrumb = BreadcrumbPathBar()
         self.breadcrumb.path_activated.connect(self.go_to)
+        # Apply the saved address-bar style (breadcrumbs / text_field).
+        self.breadcrumb.set_style(self.config.address_bar_style)
 
         self.tabbar = QTabBar()
         self.tabbar.setDocumentMode(True)
@@ -235,10 +237,8 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         lines.append(f"tab_bar_visible={self.tabbar.isVisible()}")
         if self.tabbar.isVisible():
             lines.append(f"tab_bar_height={self.tabbar.height()}")
-        sb = self.selection_bar if hasattr(self, "selection_bar") else None
-        lines.append(f"selection_bar_visible={sb is not None and sb.isVisible()}")
-        if sb is not None and sb.isVisible():
-            lines.append(f"selection_bar_height={sb.height()}")
+        sb = self.sel_copy_action if hasattr(self, "sel_copy_action") else None
+        lines.append(f"selection_actions_visible={sb is not None and sb.isVisible()}")
         statusbar = self.statusBar()
         lines.append(f"status_bar_height={statusbar.height()}")
         sv = self.workspace.sidebar if hasattr(self.workspace, "sidebar") else None
@@ -285,10 +285,8 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         lines.append(f"tab_bar_visible={self.tabbar.isVisible()}")
         if self.tabbar.isVisible():
             lines.append(f"tab_bar_height={self.tabbar.height()}")
-        sb = self.selection_bar if hasattr(self, "selection_bar") else None
-        lines.append(f"selection_bar_visible={sb is not None and sb.isVisible()}")
-        if sb is not None and sb.isVisible():
-            lines.append(f"selection_bar_height={sb.height()}")
+        sb = self.sel_copy_action if hasattr(self, "sel_copy_action") else None
+        lines.append(f"selection_actions_visible={sb is not None and sb.isVisible()}")
         statusbar = self.statusBar()
         lines.append(f"status_bar_height={statusbar.height()}")
         if hasattr(self, "sidebar") and self.sidebar.quick_list.count() > 0:
@@ -600,6 +598,10 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
     def apply_preferences(self, preferences: dict):
         self.settings_controller.apply_preferences(preferences)
+        # Apply address-bar style to the breadcrumb path bar.
+        style = preferences.get("address_bar_style")
+        if style and hasattr(self, "breadcrumb"):
+            self.breadcrumb.set_style(style)
 
     def _startup_path(self) -> Path:
         """Return the first folder to show without forcing a second model load."""

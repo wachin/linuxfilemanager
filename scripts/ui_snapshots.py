@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Render the main window offscreen at several sizes, palettes and styles.
 
-Writes PNGs to docs/images/ui/<style>/ for the README and manual review.
+Writes PNGs to docs/images/ui/screenshots/ (git-ignored) for manual review.
+This script is NOT committed with its output; add the output dir to .gitignore.
 
 Usage:
     QT_QPA_PLATFORM=offscreen python3 scripts/ui_snapshots.py
@@ -45,7 +46,7 @@ COMPACT_SIZES = [(980, 650)]
 
 PALETTES = ["light", "dark", "highcontrast"]
 
-OUT_DIR = Path(__file__).resolve().parents[1] / "docs" / "images" / "ui"
+OUT_DIR = Path(__file__).resolve().parents[1] / "docs" / "images" / "ui" / "screenshots"
 
 
 def _isolate_config(tmpdir: Path):

@@ -228,13 +228,25 @@ class SelectionBarGuiTests(unittest.TestCase):
         return None
 
     def test_bar_hidden_when_no_selection(self):
-        self.assertTrue(self.window.selection_bar.isHidden())
+        # Selection actions on the top row must be hidden when nothing is selected.
+        for action in (
+            self.window.sel_copy_action,
+            self.window.sel_cut_action,
+            self.window.sel_trash_action,
+            self.window.sel_delete_action,
+            self.window.sel_clear_action,
+        ):
+            self.assertFalse(action.isVisible())
 
     def test_bar_visible_on_selection(self):
         self._select_by_name({"a.jpg", "c.jpg"})
         self.window.on_selection_changed()
-        self.assertFalse(self.window.selection_bar.isHidden())
-        self.assertIn("2 file", self.window.selection_bar.summary_label.text())
+        # Selection actions must become visible when something is selected.
+        self.assertTrue(self.window.sel_copy_action.isVisible())
+        self.assertTrue(self.window.sel_cut_action.isVisible())
+        # Status bar must show the selection summary.
+        status_text = self.window.status_items.text()
+        self.assertIn("2 selected", status_text)
 
     def test_bar_reacts_to_select_by(self):
         from lfmapp.controllers import SelectionCriteria
@@ -248,7 +260,7 @@ class SelectionBarGuiTests(unittest.TestCase):
                 sm.select(idx, sm.SelectionFlag.Select | sm.SelectionFlag.Rows)
         QApplication.processEvents()
         self.window.on_selection_changed()
-        self.assertFalse(self.window.selection_bar.isHidden())
+        self.assertTrue(self.window.sel_copy_action.isVisible())
 
     def test_invert_uses_active_view_root(self):
         self._select_by_name({"a.jpg"})

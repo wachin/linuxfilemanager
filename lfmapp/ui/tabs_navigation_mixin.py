@@ -32,6 +32,7 @@ class TabsNavigationMixin:
             ("Shift+Delete", "Shift+Delete", self.delete_selected, "delete_permanently"),
             ("F2", Qt.Key.Key_F2, self.rename_selected, "rename"),
             ("Ctrl+L", "Ctrl+L", self.focus_path_bar, "focus_path"),
+            ("F6", Qt.Key.Key_F6, self.focus_path_bar, "focus_path"),
             ("Ctrl+E", "Ctrl+E", self.focus_search, "focus_search"),
             ("Alt+Down", "Alt+Down", self._expand_or_navigate_down, "expand_down"),
             ("F9", Qt.Key.Key_F9, self.toggle_sidebar, "toggle_sidebar"),

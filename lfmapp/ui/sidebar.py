@@ -131,6 +131,10 @@ class Sidebar(QWidget):
         label = QLabel(title, self)
         label.setObjectName("sidebarSectionTitle")
         label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
+        # The label is kept only to stake an accessible name on the list; it is
+        # NOT added to any layout and MUST stay hidden, otherwise its text
+        # paints over the sidebar tab icons (B1).
+        label.hide()
         return label
 
     def _create_tab_page(self, title_label: QLabel, section_list: QListWidget) -> QWidget:

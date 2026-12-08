@@ -707,3 +707,18 @@ class Config:
             return
         self.data["ui_density"] = density
         self.save()
+
+    # ── Address bar style (Phase 14.2 / B2) ──
+    @property
+    def address_bar_style(self) -> str:
+        style = str(self.data.setdefault("address_bar_style", "breadcrumbs") or "breadcrumbs").strip().lower()
+        if style not in {"breadcrumbs", "text_field"}:
+            return "breadcrumbs"
+        return style
+
+    def set_address_bar_style(self, style: str):
+        style = str(style or "breadcrumbs").strip().lower()
+        if style not in {"breadcrumbs", "text_field"}:
+            return
+        self.data["address_bar_style"] = style
+        self.save()
