@@ -12,6 +12,7 @@ Implements the full main window with:
 - Context menus with archive extraction and tagging
 """
 
+import os
 from pathlib import Path
 
 from PyQt6.QtWidgets import QApplication, QLineEdit, QMainWindow, QTabBar, QTreeView
@@ -207,6 +208,111 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         if state is None:
             return
         self._apply_responsive_state(state)
+
+    def showEvent(self, event):
+        """React to window being shown; emit layout diagnostics if requested."""
+        super().showEvent(event)
+        if os.environ.get("LFM_DEBUG_LAYOUT") == "1":
+            QApplication.processEvents()
+            self._dump_layout_diagnostics()
+
+    def _dump_layout_diagnostics(self):
+        """Print real rendered geometry for each chrome element.
+
+        Intended for the user to paste back when reporting theme/size
+        discrepancies.  Also reachable via Help > Copy layout diagnostics.
+        """
+        lines = []
+        lines.append(f"style={QApplication.style().objectName()}")
+        lines.append(f"view_mode={self.workspace.view_mode().value}")
+        lines.append(f"window_size={self.size().width()}x{self.size().height()}")
+        mb = self.menuBar()
+        lines.append(f"menu_bar_height={mb.height()}")
+        from PyQt6.QtWidgets import QToolBar
+        for tb in self.findChildren(QToolBar):
+            lines.append(f"toolbar_height({tb.windowTitle()!r})={tb.height()}")
+        lines.append(f"tab_bar_visible={self.tabbar.isVisible()}")
+        if self.tabbar.isVisible():
+            lines.append(f"tab_bar_height={self.tabbar.height()}")
+        sb = self.selection_bar if hasattr(self, "selection_bar") else None
+        lines.append(f"selection_bar_visible={sb is not None and sb.isVisible()}")
+        if sb is not None and sb.isVisible():
+            lines.append(f"selection_bar_height={sb.height()}")
+        statusbar = self.statusBar()
+        lines.append(f"status_bar_height={statusbar.height()}")
+        sv = self.workspace.sidebar if hasattr(self.workspace, "sidebar") else None
+        # first sidebar row height
+        if hasattr(self, "sidebar") and self.sidebar.quick_list.count() > 0:
+            first = self.sidebar.quick_list.item(0)
+            if first is not None:
+                rect = self.sidebar.quick_list.visualItemRect(first)
+                lines.append(f"sidebar_row_height={rect.height()}")
+        view = self.workspace.details_view
+        model = view.model()
+        idx = model.index(self.workspace.current_path())
+        if idx.isValid() and model.rowCount(idx) > 0:
+            first_idx = model.index(0, 0, idx)
+            rect = view.visualRect(first_idx)
+            lines.append(f"list_row_height={rect.height()}")
+        # totals
+        chrome = mb.height()
+        for tb in self.findChildren(QToolBar):
+            chrome += tb.height()
+        if self.tabbar.isVisible():
+            chrome += self.tabbar.height()
+        chrome += statusbar.height()
+        lines.append(f"total_chrome={chrome}")
+        print("\n=== LFM layout diagnostics ===")
+        for line in lines:
+            print(line)
+        print("==============================\n")
+
+    def copy_layout_diagnostics(self):
+        """Copy layout diagnostics to the clipboard (Help menu action)."""
+        from PyQt6.QtWidgets import QApplication as _QApp
+        _QApp.processEvents()
+        # Build the same text as _dump_layout_diagnostics and set clipboard.
+        lines = []
+        lines.append(f"style={QApplication.style().objectName()}")
+        lines.append(f"view_mode={self.workspace.view_mode().value}")
+        lines.append(f"window_size={self.size().width()}x{self.size().height()}")
+        mb = self.menuBar()
+        lines.append(f"menu_bar_height={mb.height()}")
+        from PyQt6.QtWidgets import QToolBar
+        for tb in self.findChildren(QToolBar):
+            lines.append(f"toolbar_height({tb.windowTitle()!r})={tb.height()}")
+        lines.append(f"tab_bar_visible={self.tabbar.isVisible()}")
+        if self.tabbar.isVisible():
+            lines.append(f"tab_bar_height={self.tabbar.height()}")
+        sb = self.selection_bar if hasattr(self, "selection_bar") else None
+        lines.append(f"selection_bar_visible={sb is not None and sb.isVisible()}")
+        if sb is not None and sb.isVisible():
+            lines.append(f"selection_bar_height={sb.height()}")
+        statusbar = self.statusBar()
+        lines.append(f"status_bar_height={statusbar.height()}")
+        if hasattr(self, "sidebar") and self.sidebar.quick_list.count() > 0:
+            first = self.sidebar.quick_list.item(0)
+            if first is not None:
+                rect = self.sidebar.quick_list.visualItemRect(first)
+                lines.append(f"sidebar_row_height={rect.height()}")
+        view = self.workspace.details_view
+        model = view.model()
+        idx = model.index(self.workspace.current_path())
+        if idx.isValid() and model.rowCount(idx) > 0:
+            first_idx = model.index(0, 0, idx)
+            rect = view.visualRect(first_idx)
+            lines.append(f"list_row_height={rect.height()}")
+        chrome = mb.height()
+        for tb in self.findChildren(QToolBar):
+            chrome += tb.height()
+        if self.tabbar.isVisible():
+            chrome += self.tabbar.height()
+        chrome += statusbar.height()
+        lines.append(f"total_chrome={chrome}")
+        text = "\n".join(lines)
+        cb = QApplication.clipboard()
+        cb.setText(text)
+        self.statusBar().showMessage("Layout diagnostics copied to clipboard", 3000)
 
     def _apply_responsive_state(self, state):
         """Apply a responsive state to the visible chrome."""

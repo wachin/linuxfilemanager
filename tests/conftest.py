@@ -14,7 +14,36 @@ import sys
 from unittest.mock import patch
 
 import pytest
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QApplication, QMessageBox, QStyleFactory
+
+# Styles used for geometry/cross-style tests.  Only styles actually installed
+# in Qt are exercised; the list is intersected with QStyleFactory.keys().
+_CROSS_STYLE_CANDIDATES = ("Breeze", "Adwaita", "Fusion", "Windows")
+
+
+def cross_style_names():
+    """Return the subset of candidate styles available in this Qt build."""
+    available = {s.lower() for s in QStyleFactory.keys()}
+    return [s for s in _CROSS_STYLE_CANDIDATES if s.lower() in available]
+
+
+@pytest.fixture(params=cross_style_names(), ids=lambda s: f"style={s}")
+def style(request):
+    """Parametrized fixture: runs the test under each installed QStyle.
+
+    Applies ``QApplication.setStyle(...)`` before the test runs and restores
+    the previous style afterwards, so geometry measurements are taken under
+    the real platform style (Breeze/Adwaita/Fusion/Windows) rather than only
+    under Qt's default offscreen style.
+    """
+    name = request.param
+    app = QApplication.instance()
+    previous = app.style().objectName()
+    app.setStyle(name)
+    try:
+        yield name
+    finally:
+        app.setStyle(previous)
 
 
 @pytest.fixture(autouse=True)
