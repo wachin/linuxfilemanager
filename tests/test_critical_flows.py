@@ -11,10 +11,11 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.main_window import MainWindow
@@ -54,9 +55,24 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self.root = root
         self.window = MainWindow()
 
+    def _operations_idle(self) -> bool:
+        w = self.window
+        active = getattr(w, "_active_workers", None)
+        queue = getattr(w, "_operation_queue", None)
+        pending = getattr(queue, "pending_count", 0) if queue is not None else 0
+        return not active and not pending
+
     def tearDown(self):
         if self.window is not None:
-            self.window.close()
+            # closeEvent asks for confirmation (modal QMessageBox) while file
+            # operations are still running; wait for them so the dialog never
+            # appears, and answer "Yes" if it still does so the test cannot hang.
+            self._pump_until(self._operations_idle, timeout=15.0)
+            with patch(
+                "PyQt6.QtWidgets.QMessageBox.question",
+                return_value=QMessageBox.StandardButton.Yes,
+            ):
+                self.window.close()
             self.window = None
         config_module.CONFIG_DIR = self._old_dir
         config_module.CONFIG_FILE = self._old_file
@@ -158,8 +174,6 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self.assertFalse(source.exists(), "cut+paste must move, not copy")
 
     def test_rename_flow_via_ui(self):
-        from unittest.mock import patch
-
         source = self.root / "data.bin"
         self._go(self.root)
         self._select(source)
