@@ -38,8 +38,9 @@ class HighlightDelegate(_RowHeightDelegate):
         evaluator: HighlightEvaluator,
         parent=None,
         row_height: int = 24,
+        enforce_row_height: bool = True,
     ):
-        super().__init__(row_height, parent)
+        super().__init__(row_height, parent, enforce_row_height=enforce_row_height)
         self._model = model
         self._evaluator = evaluator
 

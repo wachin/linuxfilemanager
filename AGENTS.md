@@ -47,6 +47,12 @@ adding a second mechanism as a regression:
     window height ≤ 800 px or the screen is ≤ 1366×768, otherwise normal.
   - Chrome budget at 1360×768 maximized: non-list chrome ≤ ~140 px, details
     view shows ≥ 24 compact rows.
+  - **Row-height enforcement (`_RowHeightDelegate`) applies only to row-based
+    views (Details, List, Flat).  The icon view disables it
+    (`enforce_row_height=False`) so its `sizeHint` returns the icon-grid item
+    size — icons are never squashed to ~24 px.**  `HighlightDelegate` is
+    installed on all views but with `enforce_row_height=False` for the icon
+    view.
 
 - **Roadmap status — `scripts/roadmap_status.py`.** Before finishing a task, run
   `python3 scripts/roadmap_status.py` and `pytest tests/test_roadmap_status.py`
