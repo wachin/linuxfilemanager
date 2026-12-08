@@ -385,7 +385,7 @@ class ViewControlsMixin:
         from lfmapp.ui.selection_bar import SelectionBar
 
         self.selection_bar = SelectionBar(self)
-        central_layout.insertWidget(2, self.selection_bar)
+        central_layout.insertWidget(1, self.selection_bar)
         self.selection_bar.copy_requested.connect(self.copy_selected)
         self.selection_bar.cut_requested.connect(self.cut_selected)
         self.selection_bar.trash_requested.connect(self.trash_selected)

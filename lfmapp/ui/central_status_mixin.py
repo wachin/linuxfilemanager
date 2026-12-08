@@ -13,7 +13,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QSizePolicy,
     QSplitter,
     QStatusBar,
     QTreeView,
@@ -29,22 +28,6 @@ class CentralWidgetStatusBarMixin:
     # ─── Central Widget ────────────────────────────────────────
 
     def build_central_widget(self):
-        self.path_widget = QWidget()
-        self.path_widget.setSizePolicy(
-            QSizePolicy.Policy.Preferred,
-            QSizePolicy.Policy.Fixed,
-        )
-        path_layout = QHBoxLayout(self.path_widget)
-        path_layout.setContentsMargins(4, 2, 4, 2)
-        path_layout.setSpacing(6)
-        # Editable breadcrumb path bar (Phase 14.2): no "Path:" label, no Go
-        # button — Enter navigates. The path_edit takes the remaining width.
-        self.path_edit.setAccessibleName(self.tr("Current folder path"))
-        path_layout.addWidget(self.path_edit, 2)
-        self.search_edit.setAccessibleName(self.tr("Search inside this folder"))
-        path_layout.addWidget(self.search_edit, 1)
-        self.path_widget.setMaximumHeight(self.path_widget.sizeHint().height())
-
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.workspace)
@@ -61,7 +44,6 @@ class CentralWidgetStatusBarMixin:
         central_layout = QVBoxLayout(central)
         central_layout.setContentsMargins(2, 2, 2, 2)
         central_layout.setSpacing(4)
-        central_layout.addWidget(self.path_widget, 0)
         central_layout.addWidget(self.tabbar)
         self.selection_bar = None
         self.build_selection_bar(central_layout)

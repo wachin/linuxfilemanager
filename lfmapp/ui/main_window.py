@@ -29,6 +29,7 @@ from lfmapp.services import (
 )
 from lfmapp.services import ArchiveToolService, CopyToolService
 from lfmapp.services.textindex_service import TextIndexService
+from lfmapp.ui.breadcrumb import BreadcrumbPathBar
 from lfmapp.ui.icons import application_icon
 from lfmapp.ui.preview_panel import PreviewPanel
 from lfmapp.ui.context_menu_mixin import ContextMenuMixin
@@ -147,8 +148,8 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         self.search_edit.setPlaceholderText(self.tr("Search current folder..."))
         self.search_edit.returnPressed.connect(self.on_search_requested)
 
-        self.path_edit = QLineEdit()
-        self.path_edit.returnPressed.connect(self.on_go_to_path)
+        self.breadcrumb = BreadcrumbPathBar()
+        self.breadcrumb.path_activated.connect(self.go_to)
 
         self.tabbar = QTabBar()
         self.tabbar.setDocumentMode(True)

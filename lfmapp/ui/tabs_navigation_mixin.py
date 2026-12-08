@@ -224,7 +224,7 @@ class TabsNavigationMixin:
         # view mode + sort + group + grid as one folder format; the columns
         # are restored by the workspace on set_root_path.
         self.restore_folder_format(path)
-        self.path_edit.setText(str(path))
+        self.breadcrumb.set_path(path)
         self.statusBar().showMessage(str(path), 5000)
         if record_history:
             self.add_history(path)
@@ -277,11 +277,11 @@ class TabsNavigationMixin:
             self.update_navigation_actions()
 
     def on_go_to_path(self):
-        self.go_to(Path(self.path_edit.text()).expanduser())
+        self.go_to(self.breadcrumb.current_path())
 
     def focus_path_bar(self):
-        self.path_edit.setFocus()
-        self.path_edit.selectAll()
+        self.breadcrumb.enter_edit_mode()
+        self.breadcrumb.setFocus()
 
     def focus_search(self):
         self.search_edit.setFocus()
