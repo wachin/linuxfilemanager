@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Render the main window offscreen at several sizes and palettes.
+"""Render the main window offscreen at several sizes, palettes and styles.
 
-Writes PNGs to docs/images/ui/ for the README and manual review.
+Writes PNGs to docs/images/ui/<style>/ for the README and manual review.
 
 Usage:
     QT_QPA_PLATFORM=offscreen python3 scripts/ui_snapshots.py
@@ -22,11 +22,15 @@ if str(REPO_ROOT) not in sys.path:
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QStyleFactory
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.main_window import MainWindow
+from lfmapp.ui.workspace import ViewMode
 
+
+# Installed styles, intersected with the ones we care about.
+STYLE_CANDIDATES = ["Breeze", "Adwaita", "Fusion", "Windows"]
 
 SIZES = [
     (1920, 1080),
@@ -49,9 +53,9 @@ def _isolate_config(tmpdir: Path):
     config_module.CONFIG_FILE = tmpdir / "config" / "config.json"
 
 
-def _apply_palette(app: QApplication, name: str):
+def _apply_palette(app: QApplication, name: str, style_name: str):
+    app.setStyle(style_name)
     if name == "dark":
-        app.setStyle("Fusion")
         from PyQt6.QtGui import QPalette, QColor
 
         pal = QPalette()
@@ -69,17 +73,19 @@ def _apply_palette(app: QApplication, name: str):
         app.setPalette(pal)
     elif name == "highcontrast":
         app.setStyle("HighContrast")
-    else:
-        app.setStyle("Fusion")
 
 
 def _populate_folder(root: Path, count: int = 120) -> None:
     for i in range(count):
         (root / f"file{i:03d}.txt").write_text("x", encoding="utf-8")
+    (root / "folder_a").mkdir()
+    (root / "folder_b").mkdir()
+    (root / "a_very_long_filename_that_should_be_elided.txt").write_text("x", encoding="utf-8")
 
 
 def _render(window: MainWindow, tag: str, out_dir: Path, palette_name: str) -> None:
     pixmap = window.grab()
+    out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"lfmapp-{tag}-{palette_name}.png"
     pixmap.save(str(out_path), "PNG")
     print(f"wrote {out_path} ({pixmap.size().width()}x{pixmap.size().height()})")
@@ -89,6 +95,12 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
 
+    installed_styles = [
+        s for s in STYLE_CANDIDATES if s in QStyleFactory.keys()
+    ]
+    if not installed_styles:
+        installed_styles = [app.style().objectName()]
+
     with tempfile.TemporaryDirectory() as td:
         _isolate_config(Path(td))
 
@@ -97,40 +109,58 @@ def main():
         root.mkdir()
         _populate_folder(root)
 
-        for width, height in SIZES + COMPACT_SIZES:
+        for style_name in installed_styles:
+            for width, height in SIZES + COMPACT_SIZES:
+                for palette_name in PALETTES:
+                    _apply_palette(app, palette_name, style_name)
+                    window = MainWindow()
+                    window.resize(width, height)
+                    window.show()
+                    app.processEvents()
+                    window.go_to(root)
+                    model = window.workspace.details_view.model()
+                    idx = model.index(str(root))
+                    for _ in range(200):
+                        app.processEvents()
+                        if model.rowCount(idx) >= 10:
+                            break
+                    _render(window, f"{style_name.lower()}-{width}x{height}", OUT_DIR, palette_name)
+                    window.close()
+
+            # 1360x768 maximized (Phase 14 chrome-budget target).
             for palette_name in PALETTES:
-                _apply_palette(app, palette_name)
+                _apply_palette(app, palette_name, style_name)
                 window = MainWindow()
-                window.resize(width, height)
-                window.show()
+                window.resize(1360, 768)
+                window.showMaximized()
                 app.processEvents()
                 window.go_to(root)
-                # Pump until the model reports rows so snapshots show content.
                 model = window.workspace.details_view.model()
                 idx = model.index(str(root))
                 for _ in range(200):
                     app.processEvents()
                     if model.rowCount(idx) >= 10:
                         break
-                _render(window, f"{width}x{height}", OUT_DIR, palette_name)
+                _render(window, f"{style_name.lower()}-1360x768-maximized", OUT_DIR, palette_name)
                 window.close()
 
-        # 1360x768 maximized (Phase 14 chrome-budget target).
-        for palette_name in PALETTES:
-            _apply_palette(app, palette_name)
-            window = MainWindow()
-            window.resize(1360, 768)
-            window.showMaximized()
-            app.processEvents()
-            window.go_to(root)
-            model = window.workspace.details_view.model()
-            idx = model.index(str(root))
-            for _ in range(200):
+            # Icons view snapshot (Phase 14.6 icons-view fix).
+            for palette_name in PALETTES:
+                _apply_palette(app, palette_name, style_name)
+                window = MainWindow()
+                window.resize(1360, 768)
+                window.show()
                 app.processEvents()
-                if model.rowCount(idx) >= 10:
-                    break
-            _render(window, "1360x768-maximized", OUT_DIR, palette_name)
-            window.close()
+                window.workspace.set_view_mode(ViewMode.ICON)
+                window.go_to(root)
+                model = window.workspace.icon_view.model()
+                idx = model.index(str(root))
+                for _ in range(200):
+                    app.processEvents()
+                    if model.rowCount(idx) >= 10:
+                        break
+                _render(window, f"{style_name.lower()}-icons-view", OUT_DIR, palette_name)
+                window.close()
 
 
 if __name__ == "__main__":

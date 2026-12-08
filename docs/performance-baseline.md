@@ -435,3 +435,28 @@ Misma máquina y método que la referencia.
 | 10.000 | 3 | 5,8662 s | 5,8662 s | 5,8212 / 5,9570 s |
 
 **Veredicto:** sin regresión perceptible en arranque ni en apertura de carpetas (las diferencias están dentro del ruido de medición). No se añadió trabajo al hilo de la GUI ni nuevos escaneos al arranque.
+
+---
+
+## 9.3 Chrome budget medido bajo cada QStyle instalado (2026-12-07)
+
+Medido con `tests/test_chrome_budget.py` bajo Breeze, Adwaita, Fusion y Windows
+(`QT_QPA_PLATFORM=offscreen`, ventana 1360×768 maximizada). Los valores son
+altura en píxeles de cada elemento de chrome real (no de tokens).
+
+| Elemento | Breeze | Adwaita | Fusion | Windows |
+|---|---|---|---|---|
+| Menú | 27 px | 25 px | 20 px | 20 px |
+| Top row (nav + breadcrumb + search + selection actions) | 32 px | 32 px | 32 px | 32 px |
+| Tab bar (oculta con 1 pestaña) | 0 px | 0 px | 0 px | 0 px |
+| Barra de estado | 22 px | 22 px | 22 px | 22 px |
+| Fila de la barra lateral | 24 px | 24 px | 22 px | 22 px |
+| Fila de la lista (Details) | 24 px | 24 px | 24 px | 24 px |
+| **Chrome total** | **81 px** | **79 px** | **74 px** | **74 px** |
+| Filas visibles en Details @ 1360×768 | 27 | 27 | 27 | 27 |
+| Filas visibles en Details @ 980×650 | 23 | 23 | 23 | 23 |
+
+**Veredicto:** bajo todos los estilos instalados, el chrome total es 74–81 px
+(≤ 140 px objetivo) y la lista Details muestra 27 filas (≥ 24 objetivo) a
+1360×768 y 23 filas (≥ 18 objetivo) a 980×650. No hay regresión de arranque ni
+de apertura de carpeta.
