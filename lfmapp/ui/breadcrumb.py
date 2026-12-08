@@ -41,14 +41,14 @@ class BreadcrumbPathBar(QWidget):
         self._segments: list[tuple[str, Path]] = []  # (label, absolute path)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 2, 4, 2)
+        layout.setContentsMargins(2, 0, 2, 0)
         layout.setSpacing(4)
         layout.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         self._button_area = QWidget()
         self._button_layout = QHBoxLayout(self._button_area)
         self._button_layout.setContentsMargins(0, 0, 0, 0)
-        self._button_layout.setSpacing(4)
+        self._button_layout.setSpacing(2)
         # stretch=0 so segments pack to the LEFT; no huge gaps.
         layout.addWidget(self._button_area, 0)
 

@@ -27,6 +27,9 @@ class ToolbarMixin:
         toolbar = QToolBar(self.tr("Navigation"))
         toolbar.setMovable(False)
         toolbar.setIconSize(QSize(18, 18))
+        toolbar.setContentsMargins(2, 0, 2, 0)
+        toolbar.setStyleSheet("QToolBar { spacing: 4px; padding: 0px; }")
+        toolbar.setFixedHeight(32)
         self.addToolBar(toolbar)
 
         self.back_action = QAction(app_icon("go-previous", "arrow-left"), self.tr("Back"), self)

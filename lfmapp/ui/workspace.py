@@ -733,7 +733,10 @@ class Workspace(QWidget):
                 existing.set_enforce_row_height(True)
             else:
                 view.setItemDelegate(_RowHeightDelegate(tokens.row_height, self, enforce_row_height=True))
-            view.setUniformRowHeights(True)
+            if isinstance(view, QTreeView):
+                view.setUniformRowHeights(True)
+            else:
+                view.setUniformItemSizes(True)
 
         # Icon view: delegate present (so HighlightDelegate can replace it
         # later) but row-height enforcement disabled — sizeHint must return

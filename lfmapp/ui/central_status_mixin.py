@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from lfmapp.ui.density import tokens_for
 from lfmapp.ui.icons import app_icon
 
 
@@ -64,7 +65,10 @@ class CentralWidgetStatusBarMixin:
         for label in (self.status_items, self.status_selection, self.status_space):
             label.setContentsMargins(0, 0, 0, 0)
         statusbar = self.statusBar()
+        statusbar.setStyleSheet("QStatusBar { border: none; padding: 0px; }")
         statusbar.setContentsMargins(2, 0, 2, 0)
+        from lfmapp.ui.density import tokens_for
+        statusbar.setFixedHeight(tokens_for("compact").status_bar_height)
         self.jobs_status_button = self.build_jobs_status_button()
         statusbar.addPermanentWidget(self.jobs_status_button)
         statusbar.addPermanentWidget(self.status_items, 1)

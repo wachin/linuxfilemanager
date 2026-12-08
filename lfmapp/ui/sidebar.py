@@ -121,6 +121,8 @@ class Sidebar(QWidget):
         section_list.setAlternatingRowColors(True)
         section_list.setFrameShape(QFrame.Shape.NoFrame)
         section_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        section_list.setUniformItemSizes(True)
+        section_list.setIconSize(QSize(16, 16))
         section_list.itemDoubleClicked.connect(self._on_item_activated)
         section_list.itemActivated.connect(self._on_item_activated)
         return section_list
@@ -184,7 +186,9 @@ class Sidebar(QWidget):
                 padding: 0;
             }
             QListWidget::item {
-                padding: 2px 6px;
+                padding: 0px 4px;
+                min-height: 22px;
+                max-height: 24px;
             }
             QListWidget::item:selected {
                 background: palette(highlight);

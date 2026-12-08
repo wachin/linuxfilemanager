@@ -250,7 +250,7 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
                 lines.append(f"sidebar_row_height={rect.height()}")
         view = self.workspace.details_view
         model = view.model()
-        idx = model.index(self.workspace.current_path())
+        idx = model.index(str(self.workspace.current_path()))
         if idx.isValid() and model.rowCount(idx) > 0:
             first_idx = model.index(0, 0, idx)
             rect = view.visualRect(first_idx)
@@ -298,7 +298,7 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
                 lines.append(f"sidebar_row_height={rect.height()}")
         view = self.workspace.details_view
         model = view.model()
-        idx = model.index(self.workspace.current_path())
+        idx = model.index(str(self.workspace.current_path()))
         if idx.isValid() and model.rowCount(idx) > 0:
             first_idx = model.index(0, 0, idx)
             rect = view.visualRect(first_idx)
