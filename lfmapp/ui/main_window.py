@@ -97,6 +97,13 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         self.sidebar.set_frequent_folders(self.config.frequent_folders())
         self.sidebar.itemActivated.connect(self.on_sidebar_item_activated)
 
+        # Wire up sidebar operation toolbar buttons
+        self.sidebar._ops_cut_btn.clicked.connect(self.cut_selected)
+        self.sidebar._ops_copy_btn.clicked.connect(self.copy_selected)
+        self.sidebar._ops_paste_btn.clicked.connect(self.paste_from_clipboard)
+        self.sidebar._ops_rename_btn.clicked.connect(self.rename_selected)
+        self.sidebar._ops_delete_btn.clicked.connect(self.delete_selected)
+
         self.workspace = Workspace(initial_path=startup_path, config=self.config)
         self.workspace.set_icon_grid_size(self.config.icon_grid_size)
         self.workspace.model.show_selection_checkboxes = self.config.selection_checkboxes

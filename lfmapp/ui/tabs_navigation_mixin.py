@@ -239,6 +239,9 @@ class TabsNavigationMixin:
         self.update_trash_count()
         self.apply_title_preferences()
         self._sync_active_tab_state()
+        # Update sidebar operation toolbar buttons for new selection state
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_operations_toolbar()
 
     def apply_workspace_preferences(self):
         self.workspace.apply_preferences()
@@ -349,12 +352,15 @@ class TabsNavigationMixin:
         self.app_state.set_selection_paths(self.workspace.selected_paths())
         self.update_quick_access_action()
         self.update_statusbar()
-        self.update_selection_actions()
         self.refresh_registry_enablement()
+        # Update sidebar operation toolbar buttons
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_operations_toolbar()
 
     def on_model_data_changed(self, *_):
         self.update_statusbar()
-        self.update_selection_actions()
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_operations_toolbar()
 
     def on_file_renamed(self, directory, old_name, new_name):
         """Record inline renames performed through QFileSystemModel."""

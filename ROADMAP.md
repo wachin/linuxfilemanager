@@ -1880,7 +1880,7 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 - [~] Keep the menu bar, but allow hiding it (`Ctrl+M`, "Show menu bar" in the View menu). (The hamburger menu button when hidden is not implemented.)
 - [x] **Remove the separate context toolbar.** Its actions move to the context menu, the selection bar and the command pipeline. Verified in `tests/test_chrome_budget.py` / `tests/test_main_window.py` under every installed style.
 - [x] **Hide the tab bar when there is only one tab**; show it as soon as a second tab opens. Tab height ≤ 26 px. Verified in `tests/test_chrome_budget.py` under every installed style.
-- [x] The separate selection bar is **removed**; selection actions (copy, cut, trash, delete, clear, invert, select by) live as icon-only buttons on the right side of the top row, visible only when something is selected. Verified in `tests/test_chrome_budget.py` under every installed style.
+- [x] The separate selection bar is **removed**; selection actions (copy, cut, paste, rename, delete) live as icon-only buttons on the **sidebar operation toolbar** below the tab strip, enabled/disabled dynamically based on selection, clipboard, tab changes and navigation. Verified in `tests/test_chrome_budget.py` under every installed style.
 - [x] Status bar: one compact line (~22 px): `N items · M selected (size) · free space`, plus the jobs button only when jobs exist. **Remove the "Persist: On/Off" indicator.** Verified at 22px under every installed style in `tests/test_chrome_budget.py`.
 - [x] Column header and rows follow the density tokens; no extra vertical padding. Row height measured at 24px via visualRect under every installed style in `tests/test_chrome_budget.py`.
 - [x] **Acceptance:** at 1360×768 maximized with 2 tabs open, total non-list chrome = **74–81 px** (≤ ~140 px) and details view shows **22 rows** (≥ 22); at 980×650 with 2 tabs, **18 rows** (≥ 18). Measured under every installed style in `tests/test_chrome_budget.py`.
@@ -1892,7 +1892,7 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 - [x] Add `address_bar_style` config key (`breadcrumbs` / `text_field`) persisted in `config.py` with automatic key backfill. Default is `breadcrumbs`.
 - [x] Add Preferences > Interface option "Address bar style" with `breadcrumbs` (default) and `text_field` choices.
 - [x] Add `View > Address bar style` menu entry.
-- [x] In breadcrumbs mode: segments pack left at natural width, current segment bold with normal text color, separators 6–10 px wide, one trailing stretch; pencil button at right end (tooltip "Edit path (Ctrl+L / F6)"), click on empty area enters edit mode, `Ctrl+L` / `F6` focus the editor.
+- [x] In breadcrumbs mode: segments pack left at natural width, current segment bold with normal text color, separators 6–10 px wide, one trailing stretch; pencil button at right end (tooltip "Edit path (Ctrl+L / F6)"), click on empty area enters edit mode, `Ctrl+L` / `F6` focus the editor; the home directory segment shows as a home icon (`[HOME] > Documents`) instead of text.
 - [x] In text field mode: permanent editable `QLineEdit` showing the full current path; completer for directories; `Enter` navigates; `Esc` restores the current path; accepts `~`, environment variables and pasted `file://` URLs; invalid paths show a non-modal message and keep the old path.
 - [x] Both modes keep the 32 px top bar height, same accessible name ("Current folder path").
 - [x] Tests: gap between consecutive segments ≤ 16 px; contrast of current segment; text mode shows the full path; `Enter` navigates; invalid path keeps the old one; `Ctrl+L`/`F6` in both modes; preference persists.
@@ -1910,6 +1910,7 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 
 - [x] Make the sidebar resizable (min ~48 px icon rail, default ~170 px, max ~320 px), collapsible by dragging or with a toolbar/View toggle and `F9`; remember width and state. (Resizable min/max/default verified in `tests/test_chrome_budget.py` under every installed style; collapsible/remember not yet tested.)
 - [x] Reduce the five tabs to an icon-only strip with tooltips; section headers and rows use the compact row height; the XDG folders list is the default view. (Icon-only tabs verified under every installed style in `tests/test_chrome_budget.py`; row height 22–24px under every installed style.)
+- [x] Add a file-operation toolbar below the sidebar tab strip with Cut, Copy, Paste, Rename and Delete icon buttons; buttons enable/disable dynamically based on selection state, clipboard contents, tab changes and navigation. Connected to the same file-operation commands as the menus/context menu.
 
 **Roll-up: `[~]`** — sidebar resizability and icon-only tabs verified under every installed style; collapsible/remember-width not yet geometry-tested.
 

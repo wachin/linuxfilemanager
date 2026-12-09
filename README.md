@@ -28,14 +28,14 @@ Are you a developer who writes code with an AI assistant? This repository is pre
 - Per-folder view memory: view mode, sorting, grouping, icon grid and Details columns saved per folder, with optional inheritance from parent folders
 - Quick Access, bookmarks, recent locations, and tabbed navigation
 - XDG User Directories support for localized and user-customized standard folders
-- Core file operations: copy, move, rename, delete, trash, create folder/file
+- Core file operations: copy, move, rename, delete, trash, create folder/file; Cut/Copy/Paste/Rename/Delete also available from a **sidebar operation toolbar** below the tab strip, with buttons enabling/disabling dynamically based on selection, clipboard contents, tab changes and navigation
 - Search in the current folder with filters
 - Preview and properties panels
 - Archive extraction and ZIP creation
 - Undo/redo support for several file operations
 - Non-modal notification banners with an inline **Undo** action for reversible operations (e.g. moving to Trash), replacing confirmations that block the workflow
 - Advanced highlighting by rules (`View > Highlighting Rules...`): color / font / overlay-icon effects driven by name pattern, type, size, path or tag conditions, stacked with stop-at-first-match and painted via a delegate (the model is never modified)
-- Advanced selection & batch action bar: a non-modal bar (files/folders/size + Copy/Cut/Trash/Rename/Invert/Clear), **Select By…** (glob / extension / type / size / date), Space-to-check in checkbox mode, and an invert that correctly syncs checkbox state
+- Advanced selection: **Select By…** (glob / extension / type / size / date), Space-to-check in checkbox mode, and an invert that correctly syncs checkbox state; Cut/Copy/Paste/Rename/Delete buttons live on the sidebar operation toolbar below the tab strip
 - Accessibility: searchable **Keyboard Shortcuts** reference (`Help > Keyboard Shortcuts…`), accessible names on icon-only and custom controls, and highlighting that never relies on colour alone
 - Background folder sizes: `View > Show Folder Sizes` sums each directory's contents off the UI thread (symlinks never followed), showing `…` while pending and a `~` marker on huge trees, cached and revalidated by the folder's own mtime
 - Desktop integration through `xdg-open`, MIME detection, and default app handling
@@ -53,6 +53,20 @@ pill were removed; their actions remain reachable via the context menu, the
 selection bar, the command palette, `View > Remember folder view` and
 Preferences. Screenshots at multiple sizes and palettes live in
 `docs/images/ui/`.
+
+**Sidebar operation toolbar:** Cut, Copy, Paste, Rename and Delete icon buttons
+live below the sidebar tab strip (not on the top bar). They enable/disable
+dynamically based on the current selection, clipboard contents, tab changes and
+navigation — the same commands as the menus/context menu.
+
+**Compact breadcrumb:** the home directory segment renders as a home icon
+(`[HOME] > Documents` instead of `/home/wachin/Documents`), with middle
+segments ellipsized and the current segment in bold with normal text color.
+
+**Address bar editing:** `Ctrl+L` / `F6` enter edit mode in both breadcrumbs and
+text_field modes; the text field shows the full current path, accepts `~`,
+environment variables and `file://` URLs, and `Enter` navigates while `Esc`
+restores the previous path.
 
 
 ## Project Status

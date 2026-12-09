@@ -9,12 +9,13 @@ Left panel with:
 """
 
 from pathlib import Path
+import os
 
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal, QRect, QSize
 from PyQt6.QtGui import QIcon, QPainter, QPalette
 from PyQt6.QtWidgets import (
-    QFrame, QLabel, QListWidget, QListWidgetItem,
-    QStyle, QStyleOptionTab, QTabBar, QTabWidget, QVBoxLayout, QWidget
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QPushButton, QStyle, QStyleOptionTab, QTabBar, QTabWidget, QVBoxLayout, QWidget
 )
 
 from lfmapp.core.paths import HOME_DIR
@@ -114,6 +115,9 @@ class Sidebar(QWidget):
         self._apply_sidebar_style()
         self._on_tab_changed(self.tab_widget.currentIndex())
 
+        # ── Operations toolbar (Phase 14 Part 1) ──────────────────
+        self._build_operations_toolbar(layout)
+
         self.populate()
 
     def _create_section_list(self) -> QListWidget:
@@ -167,6 +171,138 @@ class Sidebar(QWidget):
     def _on_tab_changed(self, index: int):
         self.tab_widget.tabBar().update()
         self.tab_widget.tabBar().updateGeometry()
+
+    # ── Operations toolbar (Phase 14 Part 1) ──────────────────
+
+    def _build_operations_toolbar(self, layout):
+        """Build the file operations toolbar for the sidebar.
+
+        Contains: Cut, Copy, Paste, Rename, Delete — icon-only buttons that
+        are enabled/disabled based on the current selection and clipboard
+        state. Placed between the sidebar tab strip and the section lists.
+        """
+        toolbar = QHBoxLayout()
+        toolbar.setContentsMargins(4, 4, 4, 4)
+        toolbar.setSpacing(4)
+
+        self._ops_cut_btn = QPushButton(app_icon("edit-cut", "edit-cut"), "", self)
+        self._ops_cut_btn.setToolTip(self.tr("Cut (Ctrl+X)"))
+        self._ops_cut_btn.setEnabled(False)
+        self._ops_cut_btn.setFixedSize(24, 24)
+        self._ops_cut_btn.setIconSize(QSize(16, 16))
+        self._ops_cut_btn.setFlat(True)
+        toolbar.addWidget(self._ops_cut_btn)
+
+        self._ops_copy_btn = QPushButton(app_icon("edit-copy", "edit-copy"), "", self)
+        self._ops_copy_btn.setToolTip(self.tr("Copy (Ctrl+C)"))
+        self._ops_copy_btn.setEnabled(False)
+        self._ops_copy_btn.setFixedSize(24, 24)
+        self._ops_copy_btn.setIconSize(QSize(16, 16))
+        self._ops_copy_btn.setFlat(True)
+        toolbar.addWidget(self._ops_copy_btn)
+
+        self._ops_paste_btn = QPushButton(app_icon("edit-paste", "edit-paste"), "", self)
+        self._ops_paste_btn.setToolTip(self.tr("Paste (Ctrl+V)"))
+        self._ops_paste_btn.setEnabled(False)
+        self._ops_paste_btn.setFixedSize(24, 24)
+        self._ops_paste_btn.setIconSize(QSize(16, 16))
+        self._ops_paste_btn.setFlat(True)
+        toolbar.addWidget(self._ops_paste_btn)
+
+        self._ops_rename_btn = QPushButton(app_icon("edit-rename", "edit-rename"), "", self)
+        self._ops_rename_btn.setToolTip(self.tr("Rename (F2)"))
+        self._ops_rename_btn.setEnabled(False)
+        self._ops_rename_btn.setFixedSize(24, 24)
+        self._ops_rename_btn.setIconSize(QSize(16, 16))
+        self._ops_rename_btn.setFlat(True)
+        toolbar.addWidget(self._ops_rename_btn)
+
+        self._ops_delete_btn = QPushButton(app_icon("edit-delete", "edit-delete"), "", self)
+        self._ops_delete_btn.setToolTip(self.tr("Delete"))
+        self._ops_delete_btn.setEnabled(False)
+        self._ops_delete_btn.setFixedSize(24, 24)
+        self._ops_delete_btn.setIconSize(QSize(16, 16))
+        self._ops_delete_btn.setFlat(True)
+        toolbar.addWidget(self._ops_delete_btn)
+
+        toolbar.addStretch()
+
+        toolbar_widget = QWidget(self)
+        toolbar_widget.setLayout(toolbar)
+        layout.addWidget(toolbar_widget)
+
+        # Separator below operations toolbar
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setFrameShadow(QFrame.Shadow.Plain)
+        sep.setFixedHeight(1)
+        sep.setStyleSheet("QFrame { color: palette(mid); margin: 4px 0; }")
+        layout.addWidget(sep)
+
+    def update_operations_toolbar(self):
+        """Update the enabled state of the sidebar operation buttons based on
+        the current selection and clipboard state."""
+        selected = self._current_selected_paths()
+        has_selection = len(selected) > 0
+
+        # Cut: enabled when something is selected
+        self._ops_cut_btn.setEnabled(has_selection)
+
+        # Copy: enabled when something is selected
+        self._ops_copy_btn.setEnabled(has_selection)
+
+        # Paste: enabled when clipboard has file data and destination is writable
+        self._ops_paste_btn.setEnabled(self._can_paste())
+
+        # Rename: enabled when exactly one item is selected
+        self._ops_rename_btn.setEnabled(len(selected) == 1)
+
+        # Delete: enabled when something is selected
+        self._ops_delete_btn.setEnabled(has_selection)
+
+    def _current_selected_paths(self) -> list:
+        """Return the currently selected paths from the workspace."""
+        # Walk up the parent chain to find the MainWindow (which has .workspace).
+        obj = self
+        while obj is not None:
+            workspace = getattr(obj, "workspace", None)
+            if workspace is not None:
+                return list(workspace.selected_paths())
+            obj = obj.parent()
+        return []
+
+    def _can_paste(self) -> bool:
+        """Return True if paste is possible (clipboard has file data, destination writable)."""
+        from PyQt6.QtWidgets import QApplication
+        clipboard = QApplication.clipboard()
+        if clipboard is None:
+            return False
+        mime = clipboard.mimeData()
+        if mime is None:
+            return False
+        if not mime.hasUrls():
+            return False
+        urls = mime.urls()
+        if not urls:
+            return False
+        # Check if the destination is writable
+        dest = self._current_destination()
+        if not dest:
+            return False
+        try:
+            return dest.exists() and dest.is_dir() and os.access(dest, os.W_OK)
+        except OSError:
+            return False
+
+    def _current_destination(self) -> Path | None:
+        """Return the current destination folder for paste operations."""
+        obj = self
+        while obj is not None:
+            workspace = getattr(obj, "workspace", None)
+            if workspace is not None:
+                return workspace.current_path()
+            obj = obj.parent()
+        return None
 
     def _apply_sidebar_style(self):
         self.tab_widget.setStyleSheet(

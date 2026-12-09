@@ -174,15 +174,38 @@ class BreadcrumbPathBar(QWidget):
         return target
 
     def _build_segments(self, path: Path) -> list[tuple[str, Path]]:
+        """Build breadcrumb segments from path.
+
+        For paths under the user's home directory, the home directory itself
+        is represented as a special "home" segment (icon-only, navigable).
+        Paths outside home start from the filesystem root ``/``.
+        """
         segments: list[tuple[str, Path]] = []
-        # Root segment.
-        root = Path("/")
-        segments.append((root.name or "/", root))
-        parts = [p for p in path.relative_to("/").parts] if path != root else []
-        acc = root
-        for part in parts:
-            acc = acc / part
-            segments.append((part, acc))
+        home = Path.home()
+
+        # Determine if path is under home
+        try:
+            path.resolve().relative_to(home)
+            is_under_home = True
+        except ValueError:
+            is_under_home = False
+
+        if is_under_home:
+            # Home-based path: first segment is the home icon
+            segments.append(("home", home))
+            acc = home
+            for part in path.relative_to(home).parts:
+                acc = acc / part
+                segments.append((part, acc))
+        else:
+            # Absolute path: start from root
+            root = Path("/")
+            segments.append(("root", root))
+            parts = [p for p in path.relative_to("/").parts] if path != root else []
+            acc = root
+            for part in parts:
+                acc = acc / part
+                segments.append((part, acc))
         return segments
 
     def _rebuild_buttons(self) -> None:
@@ -193,29 +216,40 @@ class BreadcrumbPathBar(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
-        sep = self.tr("›")
+        sep = self.tr("\u203a")
         n = len(self._segments)
         for i, (label, p) in enumerate(self._segments):
             is_last = i == n - 1
-            # Ellipsize long middle segment labels so the path bar stays compact.
-            display = label
-            if not is_last and len(label) > 12:
-                display = label[:6] + "\u2026" + label[-4:]
-            btn = QPushButton(display, self._button_area)
-            btn.setFlat(True)
-            btn.setToolTip(str(p))
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            if is_last:
-                # Current location: bold, normal text color (NOT disabled).
-                # Do NOT call setEnabled(False) - Qt styles render disabled
-                # buttons with a grayed-out palette, making the text hard to
-                # read. Instead, just don't connect a click handler.
-                font = btn.font()
-                font.setBold(True)
-                btn.setFont(font)
-            else:
+
+            # Home segment: use a home icon instead of text
+            if label == "home":
+                btn = QToolButton(self._button_area)
+                btn.setIcon(app_icon("go-home", "user-home"))
+                btn.setToolTip(str(p))
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+                if is_last:
+                    btn.setEnabled(False)
                 btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
-            self._button_layout.addWidget(btn)
+                self._button_layout.addWidget(btn)
+            else:
+                # Regular segment: text label
+                display = label
+                if not is_last and len(label) > 12:
+                    display = label[:6] + "\u2026" + label[-4:]
+                btn = QPushButton(display, self._button_area)
+                btn.setFlat(True)
+                btn.setToolTip(str(p))
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                if is_last:
+                    # Current location: bold, normal text color (NOT disabled).
+                    font = btn.font()
+                    font.setBold(True)
+                    btn.setFont(font)
+                else:
+                    btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
+                self._button_layout.addWidget(btn)
+
             if i < n - 1:
                 dot = QPushButton(sep, self._button_area)
                 dot.setFlat(True)

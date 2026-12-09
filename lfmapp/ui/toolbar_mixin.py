@@ -19,10 +19,9 @@ class ToolbarMixin:
 
     def build_toolbar(self):
         """Single slim top row (~32 px): navigation buttons, the editable
-        breadcrumb path bar, the search field, and (right side) icon-only
-        selection actions visible only when something is selected.
-        The Properties / Quick Access / Preview / Sidebar toggles live in the
-        menus (View menu) and context menu, not in this bar (Phase 14.2/14.3).
+        breadcrumb path bar, and the search field. Selection-related actions
+        (Cut, Copy, Paste, Rename, Delete) now live on the sidebar operation
+        toolbar instead (Phase 14.2).
         """
         toolbar = QToolBar(self.tr("Navigation"))
         toolbar.setMovable(False)
@@ -77,11 +76,6 @@ class ToolbarMixin:
 
         toolbar.addSeparator()
 
-        # Selection actions (right side): icon-only, visible only when there
-        # is a selection.  Kept in the toolbar rather than a separate row so
-        # they cost no vertical space when hidden (Phase 14.2).
-        self._build_selection_actions(toolbar)
-
         self.toolbar_buttons = {
             "back": self.back_action,
             "forward": self.forward_action,
@@ -111,55 +105,3 @@ class ToolbarMixin:
         self.sidebar_action.triggered.connect(self.toggle_sidebar)
         self._register_command_action(self.sidebar_action, category=self.tr("Toolbar"))
 
-    # ─── Selection actions on the top row ──────────────────────
-
-    def _build_selection_actions(self, toolbar):
-        """Add icon-only selection action buttons to the right side of the
-        top row.  Visible only when something is selected."""
-        self.sel_copy_action = QAction(app_icon("edit-copy", "edit-copy"), self.tr("Copy"), self)
-        self.sel_copy_action.triggered.connect(self.copy_selected)
-        self.sel_copy_action.setToolTip(self.tr("Copy (Ctrl+C)"))
-        self.sel_copy_action.setVisible(False)
-        toolbar.addAction(self.sel_copy_action)
-        self._register_command_action(self.sel_copy_action, category=self.tr("Toolbar"))
-
-        self.sel_cut_action = QAction(app_icon("edit-cut", "edit-cut"), self.tr("Cut"), self)
-        self.sel_cut_action.triggered.connect(self.cut_selected)
-        self.sel_cut_action.setToolTip(self.tr("Cut (Ctrl+X)"))
-        self.sel_cut_action.setVisible(False)
-        toolbar.addAction(self.sel_cut_action)
-        self._register_command_action(self.sel_cut_action, category=self.tr("Toolbar"))
-
-        self.sel_trash_action = QAction(app_icon("user-trash", "user-trash"), self.tr("Trash"), self)
-        self.sel_trash_action.triggered.connect(self.trash_selected)
-        self.sel_trash_action.setToolTip(self.tr("Move to Trash (Delete)"))
-        self.sel_trash_action.setVisible(False)
-        toolbar.addAction(self.sel_trash_action)
-        self._register_command_action(self.sel_trash_action, category=self.tr("Toolbar"))
-
-        self.sel_delete_action = QAction(app_icon("edit-delete", "edit-delete"), self.tr("Delete"), self)
-        self.sel_delete_action.triggered.connect(self.delete_selected)
-        self.sel_delete_action.setToolTip(self.tr("Delete permanently (Shift+Delete)"))
-        self.sel_delete_action.setVisible(False)
-        toolbar.addAction(self.sel_delete_action)
-        self._register_command_action(self.sel_delete_action, category=self.tr("Toolbar"))
-
-        self.sel_clear_action = QAction(app_icon("dialog-cancel", "dialog-cancel"), self.tr("Clear"), self)
-        self.sel_clear_action.triggered.connect(self.deselect_all)
-        self.sel_clear_action.setToolTip(self.tr("Clear selection"))
-        self.sel_clear_action.setVisible(False)
-        toolbar.addAction(self.sel_clear_action)
-        self._register_command_action(self.sel_clear_action, category=self.tr("Toolbar"))
-
-    def update_selection_actions(self):
-        """Show/hide selection action buttons based on current selection."""
-        selected = self.workspace.selected_paths()
-        visible = len(selected) > 0
-        for action in (
-            self.sel_copy_action,
-            self.sel_cut_action,
-            self.sel_trash_action,
-            self.sel_delete_action,
-            self.sel_clear_action,
-        ):
-            action.setVisible(visible)
