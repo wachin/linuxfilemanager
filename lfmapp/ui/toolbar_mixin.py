@@ -71,6 +71,8 @@ class ToolbarMixin:
             app_icon("edit-find", "system-search"),
             QLineEdit.ActionPosition.LeadingPosition,
         )
+        self.search_edit.setPlaceholderText(self.tr("Search…"))
+        self.search_edit.setMinimumWidth(160)
         toolbar.addWidget(self.search_edit)
 
         toolbar.addSeparator()

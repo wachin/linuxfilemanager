@@ -294,6 +294,260 @@ def test_sidebar_is_resizable_not_fixed(window):
     assert window.sidebar.minimumWidth() == 48
 
 
+# ── Breadcrumb segment layout tests (every installed style) ───────────────
+
+@pytest.mark.geometry
+def test_breadcrumb_segments_gaps_under_16px(window):
+    """Consecutive breadcrumb segments must have a gap ≤ 16 px."""
+    bar = window.breadcrumb
+    window.go_to(Path("/home/wachin/Documents/Projects/python/test_project"))
+    QApplication.processEvents()
+    btns = bar._button_area.findChildren(
+        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    )
+    # Segment buttons have non-zero width and non-empty text.
+    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
+    if len(segment_btns) >= 2:
+        for i in range(1, len(segment_btns)):
+            prev_right = segment_btns[i - 1].geometry().right()
+            curr_left = segment_btns[i].geometry().left()
+            gap = curr_left - prev_right
+            assert gap <= 16, (
+                f"Gap between breadcrumb segments {i-1} and {i} is {gap}px "
+                f"(> 16px) under {current_style_name()}: xs={[b.geometry().x() for b in segment_btns]}"
+            )
+
+
+@pytest.mark.geometry
+def test_breadcrumb_segments_left_aligned(window):
+    """Breadcrumb segments must pack to the left starting at x=0."""
+    bar = window.breadcrumb
+    window.go_to(Path("/home/wachin/Documents"))
+    QApplication.processEvents()
+    btns = bar._button_area.findChildren(
+        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    )
+    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
+    if segment_btns:
+        first_x = segment_btns[0].geometry().x()
+        assert first_x <= 4, (
+            f"First segment starts at x={first_x}, expected near 0 under {current_style_name()}"
+        )
+
+
+@pytest.mark.geometry
+def test_current_segment_bold_and_readable(window):
+    """Current segment must be bold with normal foreground color."""
+    bar = window.breadcrumb
+    window.go_to(Path("/home/wachin/Documents"))
+    QApplication.processEvents()
+    btns = bar._button_area.findChildren(
+        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    )
+    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
+    if segment_btns:
+        last_btn = segment_btns[-1]
+        font = last_btn.font()
+        assert font.bold(), f"Current segment not bold under {current_style_name()}"
+        # The current segment should not be disabled (disabled = gray text).
+        assert last_btn.isEnabled(), (
+            f"Current segment is disabled under {current_style_name()}"
+        )
+
+
+@pytest.mark.geometry
+def test_pencil_button_visible_in_breadcrumbs(window):
+    """Pencil button must be visible in breadcrumbs mode."""
+    window.show()
+    QApplication.processEvents()
+    assert window.breadcrumb._pencil_button.isVisible(), (
+        "Pencil button not visible in breadcrumbs mode"
+    )
+
+
+@pytest.mark.geometry
+def test_pencil_button_survives_set_path(window):
+    """Pencil button must remain visible after multiple set_path() calls."""
+    bar = window.breadcrumb
+    window.show()
+    QApplication.processEvents()
+    bar.set_path(Path("/home/wachin"))
+    QApplication.processEvents()
+    assert bar._pencil_button.isVisible()
+    bar.set_path(Path("/home/wachin/Documents"))
+    QApplication.processEvents()
+    assert bar._pencil_button.isVisible()
+    bar.set_path(Path("/home/wachin/Documents/Projects"))
+    QApplication.processEvents()
+    assert bar._pencil_button.isVisible()
+
+
+@pytest.mark.geometry
+def test_search_field_min_width(window):
+    """Search field must have minimum width ~160px."""
+    search_edit = window.search_edit
+    assert search_edit.minimumWidth() >= 160, (
+        f"Search field minimum width {search_edit.minimumWidth()} < 160px"
+    )
+
+
+@pytest.mark.geometry
+def test_search_field_placeholder(window):
+    """Search field placeholder must be 'Search…'."""
+    placeholder = window.search_edit.placeholderText()
+    assert "Search" in placeholder, (
+        f"Search field placeholder '{placeholder}' does not contain 'Search'"
+    )
+
+
+@pytest.mark.geometry
+def test_ctrl_l_enters_edit_mode(window):
+    """Ctrl+L must enter edit mode in breadcrumbs mode."""
+    window.breadcrumb.set_style("breadcrumbs")
+    window.breadcrumb.enter_edit_mode()
+    assert window.breadcrumb._edit.isVisible(), (
+        "Edit mode not entered in breadcrumbs mode"
+    )
+    assert not window.breadcrumb._button_area.isVisible(), (
+        "Button area still visible in edit mode"
+    )
+    assert not window.breadcrumb._pencil_button.isVisible(), (
+        "Pencil button still visible in edit mode"
+    )
+    window.breadcrumb.leave_edit_mode()
+
+    # Text field mode
+    window.breadcrumb.set_style("text_field")
+    window.breadcrumb.enter_edit_mode()
+    assert window.breadcrumb._edit.isVisible(), (
+        "Edit mode not entered in text field mode"
+    )
+    window.breadcrumb.leave_edit_mode()
+
+
+@pytest.mark.geometry
+def test_ctrl_l_enters_edit_mode(window):
+    """Ctrl+L must enter edit mode in breadcrumbs mode."""
+    window.breadcrumb.set_style("breadcrumbs")
+    window.show()
+    QApplication.processEvents()
+    window.breadcrumb.enter_edit_mode()
+    assert window.breadcrumb._edit.isVisible(), (
+        "Edit mode not entered in breadcrumbs mode"
+    )
+    assert not window.breadcrumb._button_area.isVisible(), (
+        "Button area still visible in edit mode"
+    )
+    assert not window.breadcrumb._pencil_button.isVisible(), (
+        "Pencil button still visible in edit mode"
+    )
+    window.breadcrumb.leave_edit_mode()
+
+    # Text field mode
+    window.breadcrumb.set_style("text_field")
+    window.breadcrumb.enter_edit_mode()
+    assert window.breadcrumb._edit.isVisible(), (
+        "Edit mode not entered in text field mode"
+    )
+    window.breadcrumb.leave_edit_mode()
+
+
+@pytest.mark.geometry
+def test_address_bar_text_mode_shows_full_path(window):
+    """Text field mode must show the full path."""
+    window.breadcrumb.set_style("text_field")
+    root = Path("/home/wachin/Documents/Projects")
+    root.mkdir(parents=True, exist_ok=True)
+    window.breadcrumb.set_path(root)
+    QApplication.processEvents()
+    text = window.breadcrumb._edit.text()
+    assert str(root) in text, (
+        f"Text field does not show full path: {text!r}"
+    )
+
+
+@pytest.mark.geometry
+def test_address_bar_enter_navigates(window):
+    """Enter in text field mode must navigate to the typed path."""
+    window.breadcrumb.set_style("text_field")
+    window.breadcrumb._edit.setText(str(Path.home()))
+    window.breadcrumb._edit.returnPressed.emit()
+    QApplication.processEvents()
+    assert window.breadcrumb.current_path() == Path.home()
+
+
+@pytest.mark.geometry
+def test_address_bar_invalid_path_keeps_old(window):
+    """Invalid path in text field must keep the old path."""
+    window.breadcrumb.set_style("text_field")
+    old_path = window.breadcrumb.current_path()
+    window.breadcrumb._edit.setText("/nonexistent/path/that/does/not/exist")
+    window.breadcrumb._edit.returnPressed.emit()
+    QApplication.processEvents()
+    assert window.breadcrumb.current_path() == old_path, (
+        f"Invalid path changed current path from {old_path} to "
+        f"{window.breadcrumb.current_path()}"
+    )
+
+
+@pytest.mark.geometry
+def test_address_bar_tilde_expansion(window):
+    """Text field mode must expand ~ to home directory."""
+    window.breadcrumb.set_style("text_field")
+    window.breadcrumb._edit.setText("~")
+    window.breadcrumb._edit.returnPressed.emit()
+    QApplication.processEvents()
+    assert window.breadcrumb.current_path() == Path.home()
+
+
+@pytest.mark.geometry
+def test_address_bar_file_url(window):
+    """Text field mode must accept file:// URLs."""
+    window.breadcrumb.set_style("text_field")
+    window.breadcrumb._edit.setText(f"file://{Path.home()}")
+    window.breadcrumb._edit.returnPressed.emit()
+    QApplication.processEvents()
+    assert window.breadcrumb.current_path() == Path.home()
+
+
+@pytest.mark.geometry
+def test_address_bar_preference_persists(window):
+    """Address bar style preference must persist."""
+    window.breadcrumb.set_style("text_field")
+    window.config.set_address_bar_style("text_field")
+    assert window.breadcrumb._style == "text_field"
+    # Simulate restart: create new window with same config
+    from lfmapp.ui.main_window import MainWindow
+    win2 = MainWindow(window.config)
+    QApplication.processEvents()
+    assert win2.breadcrumb._style == "text_field", (
+        "Address bar style not persisted"
+    )
+    win2.close()
+
+
+# ── Search field tests ───────────────────────────────────────────────────
+
+
+@pytest.mark.geometry
+def test_search_field_min_width(window):
+    """Search field must have minimum width ~160px."""
+    search_edit = window.search_edit
+    mw = search_edit.minimumWidth()
+    assert mw >= 160, (
+        f"Search field minimum width {mw} < 160px under {current_style_name()}"
+    )
+
+
+@pytest.mark.geometry
+def test_search_field_placeholder(window):
+    """Search field placeholder must be 'Search…'."""
+    placeholder = window.search_edit.placeholderText()
+    assert "Search" in placeholder, (
+        f"Search field placeholder '{placeholder}' does not contain 'Search'"
+    )
+
+
 # ── Regression test: no event storm after show() or style change ────────────
 
 @pytest.mark.geometry

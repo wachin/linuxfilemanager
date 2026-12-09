@@ -64,6 +64,8 @@ class BreadcrumbPathBar(QWidget):
         layout.addWidget(self._button_area, 0)
 
         # Pencil button: enters edit mode in breadcrumbs style.
+        # It lives directly in the main layout (NOT in _button_layout) so that
+        # _rebuild_buttons() never destroys it.
         self._pencil_button = QToolButton(self)
         self._pencil_button.setIcon(app_icon("document-edit", "edit"))
         self._pencil_button.setToolTip(self.tr("Edit path (Ctrl+L / F6)"))
@@ -71,11 +73,11 @@ class BreadcrumbPathBar(QWidget):
         self._pencil_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self._pencil_button.clicked.connect(self.enter_edit_mode)
         self._pencil_button.hide()
-        self._button_layout.addWidget(self._pencil_button)
+        layout.addWidget(self._pencil_button, 0)
 
         # Edit mode: a line edit that replaces the buttons while active.
         self._edit = QLineEdit(self)
-        self._edit.setPlaceholderText(self.tr("Type a folder path..."))
+        self._edit.setPlaceholderText(self.tr("Search…"))
         self._edit.setClearButtonEnabled(True)
         self._edit.returnPressed.connect(self._commit_edit)
         self._edit.editingFinished.connect(self._commit_edit)
@@ -123,6 +125,7 @@ class BreadcrumbPathBar(QWidget):
         else:
             self._rebuild_buttons()
             self._edit.setText(str(path))
+            self._pencil_button.show()
 
     def current_path(self) -> Path:
         return self._current_path
@@ -203,11 +206,15 @@ class BreadcrumbPathBar(QWidget):
             btn.setToolTip(str(p))
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             if is_last:
-                btn.setEnabled(False)  # current location is not navigable
+                # Current location: bold, normal text color (NOT disabled).
+                # Do NOT call setEnabled(False) - Qt styles render disabled
+                # buttons with a grayed-out palette, making the text hard to
+                # read. Instead, just don't connect a click handler.
                 font = btn.font()
                 font.setBold(True)
                 btn.setFont(font)
-            btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
+            else:
+                btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
             self._button_layout.addWidget(btn)
             if i < n - 1:
                 dot = QPushButton(sep, self._button_area)
