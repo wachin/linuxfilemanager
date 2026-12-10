@@ -32,13 +32,21 @@ class CentralWidgetStatusBarMixin:
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.workspace)
         self.splitter.addWidget(self.preview)
-        self.splitter.setCollapsible(0, True)
+        # Sidebar (0) and preview (2) must not be collapsible to 0 by dragging
+        # the handle — that traps the user in an in-between size and forces a
+        # restart to recover. Collapse/expand is only via F9 / View toggle.
+        self.splitter.setCollapsible(0, False)
         self.splitter.setCollapsible(1, False)
-        self.splitter.setCollapsible(2, True)
+        self.splitter.setCollapsible(2, False)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 0)
         self.splitter.setSizes([170, 760, 220])
+
+        # Clamp sidebar width so it can never disappear or get stuck:
+        # ~48 px icon rail (minimum), default ~170 px, max ~320 px (ROADMAP 14.3).
+        self.sidebar.setMinimumWidth(48)
+        self.sidebar.setMaximumWidth(320)
 
         central = QWidget()
         central_layout = QVBoxLayout(central)
