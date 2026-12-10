@@ -254,12 +254,15 @@ class BreadcrumbPathBar(QWidget):
         ``is_collapsed=True`` marks a ``…`` placeholder for collapsed
         intermediate folders.
 
-        Strategy (Dolphin / Windows Explorer style — collapse from the LEFT):
+        Strategy (Dolphin / Windows Explorer style — collapse from the LEFT,
+        fill from the RIGHT):
+
         1. If 3 or fewer segments, show all.
-        2. Try to show all with long intermediate names shortened.
-        3. If still too wide, collapse from the left keeping HOME + last:
-           ``HOME > … > last`` or ``… > last`` (home stays visible).
-        4. If even that does not fit, show only the last segment.
+        2. Try to show all segments with long intermediate names shortened.
+        3. If still too wide, start from the LAST segment and add as many
+           preceding segments as fit (moving left).  Put a leading ``…`` for
+           the collapsed part.  The last segment is always shown in full.
+        4. If even the last segment alone does not fit, show only it.
         """
         if len(self._segments) <= 3:
             return [(label, p, False) for label, p in self._segments]
@@ -272,56 +275,48 @@ class BreadcrumbPathBar(QWidget):
         if not max_width or max_width <= 0:
             max_width = 500
 
+        # Pre-compute widths for all segments (shortened for intermediate,
+        # full for last).
+        seg_infos: list[tuple[str, str, Path, int]] = []  # (display, label, path, width)
+        for idx, (label, p) in enumerate(self._segments):
+            is_last = idx == len(self._segments) - 1
+            display = label if is_last else self._shorten_label(label, False)
+            width = fm.horizontalAdvance(display)
+            seg_infos.append((display, label, p, width))
+
         # Attempt 1: show all segments with long intermediate names shortened.
-        total_width = 0
-        shortened: list[tuple[str, str, Path]] = []  # (display, label, path)
-        for label, p in self._segments:
-            display = self._shorten_label(label, False)
-            shortened.append((display, label, p))
-            total_width += fm.horizontalAdvance(display) + sep_width
-        # Remove the trailing separator (not needed after the last segment).
-        total_width -= sep_width
-        # The last segment is never shortened, so add its full width difference.
-        last_label, last_p = self._segments[-1]
-        last_full_width = fm.horizontalAdvance(last_label)
-        last_short_width = fm.horizontalAdvance(self._shorten_label(last_label, True))
-        total_width += last_full_width - last_short_width
-
+        total_width = sum(w for _, _, _, w in seg_infos)
+        total_width += sep_width * (len(seg_infos) - 1)  # separators between
         if total_width <= max_width:
-            return [(label, p, False) for _, label, p in shortened]
+            return [(label, p, False) for _, label, p, _ in seg_infos]
 
-        # Attempt 2: collapse from the LEFT (Dolphin / Windows Explorer style).
-        # Keep HOME + final segment; put … at the start of collapsed part.
-        first_label, first_p = self._segments[0]
-        first_display = self._shorten_label(first_label, False)
-        last_display = self._shorten_label(last_label, True)
+        # Attempt 2: fill from the RIGHT.  Always keep the last segment.
+        last_idx = len(seg_infos) - 1
+        last_display, last_label, last_p, last_w = seg_infos[last_idx]
 
-        # HOME > … > last
-        collapsed_width_home = (
-            fm.horizontalAdvance(first_display)
-            + sep_width
-            + fm.horizontalAdvance("\u2026")
-            + sep_width
-            + fm.horizontalAdvance(last_display)
-        )
-        if collapsed_width_home <= max_width:
-            return [
-                (first_label, first_p, False),
-                ("\u2026", None, True),
-                (last_label, last_p, False),
-            ]
+        # Build backwards: last, then second-to-last, etc.
+        chosen: list[tuple[str, str, Path]] = [(last_display, last_label, last_p)]
+        chosen_width = last_w
 
-        # … > last (even home does not fit; collapse everything but last)
-        collapsed_width = (
-            fm.horizontalAdvance("\u2026")
-            + sep_width
-            + fm.horizontalAdvance(last_display)
-        )
-        if collapsed_width <= max_width:
-            return [("\u2026", None, True), (last_label, last_p, False)]
+        for idx in range(last_idx - 1, -1, -1):
+            display, label, p, w = seg_infos[idx]
+            # Adding this segment means: this_segment + separator + existing
+            needed = chosen_width + sep_width + w
+            if needed <= max_width:
+                chosen.insert(0, (display, label, p))
+                chosen_width = needed
+            else:
+                break
 
-        # Attempt 3: only the last segment fits.
-        return [(last_label, last_p, False)]
+        # If we chose more than just the last, add leading … for collapsed part.
+        if len(chosen) > 1:
+            collapsed_w = fm.horizontalAdvance("\u2026")
+            if chosen_width + sep_width + collapsed_w <= max_width:
+                chosen.insert(0, ("\u2026", None, True))
+            return [(label, p, label == "\u2026") for label, p, _ in chosen]
+
+        # Only the last segment fits.
+        return [("\u2026", None, True), (last_label, last_p, False)]
 
     def _rebuild_buttons(self) -> None:
         # Clear existing buttons.
