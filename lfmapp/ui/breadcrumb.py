@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QToolButton,
     QWidget,
 )
@@ -57,6 +58,9 @@ class BreadcrumbPathBar(QWidget):
         layout.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         self._button_area = QWidget()
+        self._button_area.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred
+        )
         self._button_layout = QHBoxLayout(self._button_area)
         self._button_layout.setContentsMargins(0, 0, 0, 0)
         self._button_layout.setSpacing(2)
@@ -228,6 +232,9 @@ class BreadcrumbPathBar(QWidget):
                 btn.setToolTip(str(p))
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+                btn.setSizePolicy(
+                    QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
+                )
                 if is_last:
                     btn.setEnabled(False)
                 btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
@@ -241,6 +248,9 @@ class BreadcrumbPathBar(QWidget):
                 btn.setFlat(True)
                 btn.setToolTip(str(p))
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.setSizePolicy(
+                    QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
+                )
                 if is_last:
                     # Current location: bold, normal text color (NOT disabled).
                     font = btn.font()
@@ -254,11 +264,12 @@ class BreadcrumbPathBar(QWidget):
                 dot = QPushButton(sep, self._button_area)
                 dot.setFlat(True)
                 dot.setEnabled(False)
+                dot.setSizePolicy(
+                    QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
+                )
                 self._button_layout.addWidget(dot)
 
         # Push segments to the left so they never stretch to fill the bar.
-        # Without this, QPushButton's default expanding horizontal size policy
-        # creates large gaps between segments.
         self._button_layout.addStretch()
 
     def _commit_edit(self) -> None:
