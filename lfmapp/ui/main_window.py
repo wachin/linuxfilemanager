@@ -92,7 +92,7 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         startup_path = self._startup_path()
 
         # --- UI Components ---
-        self.sidebar = Sidebar(self.bookmark_service.bookmarks)
+        self.sidebar = Sidebar(self.bookmark_service.bookmarks, config=self.config)
         self.sidebar.set_recent_locations(self.config.recent_locations)
         self.sidebar.set_frequent_folders(self.config.frequent_folders())
         self.sidebar.itemActivated.connect(self.on_sidebar_item_activated)

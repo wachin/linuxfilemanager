@@ -23,7 +23,7 @@ def _default_config_data():
         "compact_view_equal_width": False,
         "list_view_zoom_percent": 50,
         "tree_view_show_only_folders": True,
-        "open_items_with_single_click": False,
+        "open_items_with_single_click": True,
         "rename_with_second_click": False,
         "open_folders_in_new_window": False,
         "always_start_dual_pane": False,

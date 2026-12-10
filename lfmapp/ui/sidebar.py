@@ -69,7 +69,7 @@ class Sidebar(QWidget):
 
     itemActivated = pyqtSignal(QListWidgetItem)
 
-    def __init__(self, bookmarks=None, parent=None, lazy_network=True):
+    def __init__(self, bookmarks=None, parent=None, lazy_network=True, config=None):
         super().__init__(parent)
         self.setObjectName("sidebar")
         # Resizable sidebar (Phase 14.3): min icon rail ~48 px, default ~170 px,
@@ -79,6 +79,14 @@ class Sidebar(QWidget):
         self._bookmarks = list(bookmarks or [])
         self._frequent_folders = []
         self._lazy_network = lazy_network
+        self._config = config
+        # Single-click activation for Quick Access items (enabled by default).
+        # Can be toggled in Tools > Preferences > Behavior.
+        self._single_click = bool(
+            config.data.get("open_items_with_single_click", True)
+            if config is not None
+            else True
+        )
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -127,7 +135,12 @@ class Sidebar(QWidget):
         section_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         section_list.setUniformItemSizes(True)
         section_list.setIconSize(QSize(16, 16))
-        section_list.itemDoubleClicked.connect(self._on_item_activated)
+        # Single-click vs double-click activation, per Preferences > Behavior.
+        if self._single_click:
+            section_list.itemClicked.connect(self._on_item_activated)
+        else:
+            section_list.itemDoubleClicked.connect(self._on_item_activated)
+        # itemActivated (Enter / Space on keyboard) always triggers activation.
         section_list.itemActivated.connect(self._on_item_activated)
         return section_list
 
@@ -341,6 +354,36 @@ class Sidebar(QWidget):
     def _on_item_activated(self, item):
         if item is not None:
             self.itemActivated.emit(item)
+
+    def set_single_click(self, enabled: bool):
+        """Reconnect section lists to single-click or double-click activation.
+
+        Called when the user toggles "Single click to open items" in
+        Tools > Preferences > Behavior.  itemActivated (Enter / Space) is
+        always kept for keyboard accessibility.
+        """
+        if self._single_click == enabled:
+            return
+        self._single_click = enabled
+        for section_list in (
+            self.quick_list,
+            self.computer_list,
+            self.network_list,
+            self.bookmark_list,
+            self.recent_list,
+        ):
+            try:
+                section_list.itemClicked.disconnect(self._on_item_activated)
+            except TypeError:
+                pass
+            try:
+                section_list.itemDoubleClicked.disconnect(self._on_item_activated)
+            except TypeError:
+                pass
+            if enabled:
+                section_list.itemClicked.connect(self._on_item_activated)
+            else:
+                section_list.itemDoubleClicked.connect(self._on_item_activated)
 
     def populate(self):
         """Populate all sidebar sections."""
