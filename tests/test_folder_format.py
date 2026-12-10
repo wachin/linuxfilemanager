@@ -23,6 +23,7 @@ import lfmapp.core.config as config_module
 from lfmapp.controllers.view_controller import ViewController, FORMAT_VERSION
 from lfmapp.ui.workspace import IconGridSize, ViewMode
 from lfmapp.ui.main_window import MainWindow
+from tests.helpers import close_main_window
 
 
 _APP = None
@@ -231,7 +232,7 @@ class FolderFormatGuiTests(unittest.TestCase):
 
     def _window(self) -> MainWindow:
         window = MainWindow()
-        self.addCleanup(window.close)
+        self.addCleanup(close_main_window, window)
         return window
 
     def test_sort_group_grid_persist_and_restore_on_navigation(self):

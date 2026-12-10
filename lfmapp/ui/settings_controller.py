@@ -119,6 +119,10 @@ class SettingsController:
         self.set_file_extensions_visible(preferences["show_file_extensions"])
         self.set_selection_checkboxes_visible(preferences["selection_checkboxes"])
         self.set_remember_folder_view(preferences["remember_folder_view"])
+        # Single-click activation for Quick Access sidebar items.
+        self.window.sidebar.set_single_click(
+            preferences.get("open_items_with_single_click", True)
+        )
         self.set_window_preferences(
             preferences["window_remember_size"],
             preferences["window_width"],

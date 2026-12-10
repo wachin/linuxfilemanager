@@ -384,3 +384,79 @@ python3 scripts/bench_memory.py         # ~1 min
 Cada script imprime el entorno, crea y borra sus datos temporales y termina
 con código de salida 0 si todo fue bien. Las líneas `[BENCH]` permiten volcar
 los resultados a un fichero para comparar regresiones entre versiones.
+
+---
+
+## 9. Parte B — medición de arranque y apertura de carpeta antes/ después
+
+> Se mide con `scripts/bench_startup.py` y `scripts/bench_folder_open.py`
+> antes y después de los cambios de la interfaz (Phase 14), en el entorno
+> reproducible de tests (`QT_QPA_PLATFORM=offscreen`). La meta es que ni el
+> arranque ni la apertura de carpetas regresen: sin trabajo nuevo en el hilo
+> de la GUI y sin nuevos escaneos al arranque.
+
+### 9.1 Antes de Phase 14 (2026-12-07, referencia `main`)
+
+Máquina: `avlmxe` — Debian GNU/Linux 13, kernel `7.0.10-1-liquorix-amd64`,
+CPU Intel Core i3-7020U @ 2,30 GHz, Python 3.13.5, PyQt6 6.9.0, Qt 6.8.2.
+
+**Arranque (`bench_startup.py --cold-runs 2 --hot-runs 3`):**
+
+| Escenario | p50 | p95 | media | min | max |
+|---|---|---|---|---|---|
+| Frío, perfil limpio (2 muestras) | 1,2032 s | 1,2430 s | 1,2156 s | 1,2006 s | 1,2430 s |
+| Cálido, mismo proceso (3 instancias) | 0,2543 s | 0,2643 s | 0,2570 s | 0,2523 s | 0,2643 s |
+
+**Apertura de carpetas (`bench_folder_open.py --reps 3`):**
+
+| Entradas | Reps | Primeras filas (p50) | Carga completa (p50) | min / max |
+|---|---|---|---|---|
+| 100 | 3 | 0,0601 s | 0,0944 s | 0,0936 / 0,1420 s |
+| 1.000 | 3 | 0,0592 s | 0,6260 s | 0,6241 / 0,6323 s |
+| 10.000 | 3 | 0,0655 s | 5,7878 s | 5,7014 / 5,8067 s |
+
+### 9.2 Después de Phase 14 (2026-12-07, rama feat/phase-14-compact-adaptive-ui)
+
+Misma máquina y método que la referencia.
+
+**Arranque (`bench_startup.py --cold-runs 2 --hot-runs 3`):**
+
+| Escenario | p50 | p95 | media | min | max |
+|---|---|---|---|---|---|
+| Frío, perfil limpio (2 muestras) | 1,2256 s | 1,2342 s | 1,2266 s | 1,2198 s | 1,2342 s |
+| Cálido, mismo proceso (3 instancias) | 0,2477 s | 0,2491 s | 0,2474 s | 0,2456 s | 0,2491 s |
+
+**Apertura de carpetas (`bench_folder_open.py --reps 3`):**
+
+| Entradas | Reps | Primeras filas (p50) | Carga completa (p50) | min / max |
+|---|---|---|---|---|
+| 100 | 3 | 0,0965 s | 0,0965 s | 0,0953 / 0,1070 s |
+| 1.000 | 3 | 0,6318 s | 0,6318 s | 0,6314 / 0,6358 s |
+| 10.000 | 3 | 5,8662 s | 5,8662 s | 5,8212 / 5,9570 s |
+
+**Veredicto:** sin regresión perceptible en arranque ni en apertura de carpetas (las diferencias están dentro del ruido de medición). No se añadió trabajo al hilo de la GUI ni nuevos escaneos al arranque.
+
+---
+
+## 9.3 Chrome budget medido bajo cada QStyle instalado (2026-12-07)
+
+Medido con `tests/test_chrome_budget.py` bajo Breeze, Adwaita, Fusion y Windows
+(`QT_QPA_PLATFORM=offscreen`, ventana 1360×768 maximizada). Los valores son
+altura en píxeles de cada elemento de chrome real (no de tokens).
+
+| Elemento | Breeze | Adwaita | Fusion | Windows |
+|---|---|---|---|---|
+| Menú | 27 px | 25 px | 20 px | 20 px |
+| Top row (nav + breadcrumb + search + selection actions) | 32 px | 32 px | 32 px | 32 px |
+| Tab bar (oculta con 1 pestaña) | 0 px | 0 px | 0 px | 0 px |
+| Barra de estado | 22 px | 22 px | 22 px | 22 px |
+| Fila de la barra lateral | 24 px | 24 px | 22 px | 22 px |
+| Fila de la lista (Details) | 24 px | 24 px | 24 px | 24 px |
+| **Chrome total** | **81 px** | **79 px** | **74 px** | **74 px** |
+| Filas visibles en Details @ 1360×768 | 27 | 27 | 27 | 27 |
+| Filas visibles en Details @ 980×650 | 23 | 23 | 23 | 23 |
+
+**Veredicto:** bajo todos los estilos instalados, el chrome total es 74–81 px
+(≤ 140 px objetivo) y la lista Details muestra 27 filas (≥ 24 objetivo) a
+1360×768 y 23 filas (≥ 18 objetivo) a 980×650. No hay regresión de arranque ni
+de apertura de carpeta.

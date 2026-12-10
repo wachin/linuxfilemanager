@@ -23,7 +23,7 @@ def _default_config_data():
         "compact_view_equal_width": False,
         "list_view_zoom_percent": 50,
         "tree_view_show_only_folders": True,
-        "open_items_with_single_click": False,
+        "open_items_with_single_click": True,
         "rename_with_second_click": False,
         "open_folders_in_new_window": False,
         "always_start_dual_pane": False,
@@ -122,7 +122,7 @@ def _default_config_data():
         "extensions_enabled": False,
         "enabled_extensions": [],
         "sidebar_visible": True,
-        "preview_visible": True,
+        "preview_visible": False,
         "window_remember_size": True,
         "window_width": 980,
         "window_height": 620,
@@ -130,6 +130,7 @@ def _default_config_data():
         "ui_font_size": 10,
         "ui_font_weight": 400,
         "ui_font_italic": False,
+        "ui_density": "auto",
         "icon_search_complete": False,
         "cached_icon_paths": {},
         "icon_search_misses": [],
@@ -690,4 +691,34 @@ class Config:
 
     def set_ui_font_italic(self, italic: bool):
         self.data["ui_font_italic"] = bool(italic)
+        self.save()
+
+    # ── Density (Phase 14.1) ──
+    @property
+    def ui_density(self) -> str:
+        density = str(self.data.setdefault("ui_density", "auto") or "auto").strip().lower()
+        if density not in {"auto", "compact", "normal", "comfortable"}:
+            return "auto"
+        return density
+
+    def set_ui_density(self, density: str):
+        density = str(density or "auto").strip().lower()
+        if density not in {"auto", "compact", "normal", "comfortable"}:
+            return
+        self.data["ui_density"] = density
+        self.save()
+
+    # ── Address bar style (Phase 14.2 / B2) ──
+    @property
+    def address_bar_style(self) -> str:
+        style = str(self.data.setdefault("address_bar_style", "breadcrumbs") or "breadcrumbs").strip().lower()
+        if style not in {"breadcrumbs", "text_field"}:
+            return "breadcrumbs"
+        return style
+
+    def set_address_bar_style(self, style: str):
+        style = str(style or "breadcrumbs").strip().lower()
+        if style not in {"breadcrumbs", "text_field"}:
+            return
+        self.data["address_bar_style"] = style
         self.save()

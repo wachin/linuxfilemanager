@@ -20,6 +20,7 @@ from lfmapp.services.conflict_resolution import (
     _validate_new_name,
 )
 from lfmapp.services.worker_threads import CopyWorker, MoveWorker
+from tests.helpers import close_main_window
 
 _app = None
 
@@ -375,7 +376,7 @@ class MainWindowConflictIntegrationTests(unittest.TestCase):
                 self.assertIsInstance(
                     captured[0].conflict_resolver, GuiConflictResolver
                 )
-                window.deleteLater()
+                close_main_window(window)
             finally:
                 config_module.CONFIG_DIR = old_dir
                 config_module.CONFIG_FILE = old_file

@@ -20,6 +20,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtWidgets import QApplication
 
+from tests.helpers import close_main_window
+
 from lfmapp.services.highlight_service import (
     HighlightEffect,
     HighlightEvaluator,
@@ -317,7 +319,7 @@ class HighlightDelegateGuiTests(unittest.TestCase):
         self.window = MainWindow(self.config)
 
     def tearDown(self):
-        self.window.close()
+        close_main_window(self.window)
         from PyQt6.QtWidgets import QApplication
         QApplication.processEvents()
         self._cm.CONFIG_DIR = self._orig_dir

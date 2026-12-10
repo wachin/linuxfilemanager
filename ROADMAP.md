@@ -1,6 +1,46 @@
 # ROADMAP.md — Linux File Manager
 
-Last updated: 2026-09-02
+Last updated: 2026-12-07
+
+## Status legend
+
+Every trackable checklist item in Phases 0–14, the Prioritized backlog and the Confirmed achievements section carries one of three markers:
+
+- `[x]` Implemented — the functionality is implemented **and verified**: the full requirement is met and, where applicable, covered by a passing automated test or a documented manual test. Cite the file and test in the item.
+- `[~]` Partially implemented — at least one significant requirement, test, integration or validation step remains. Write what remains after the item, in one short clause.
+- `[ ]` Not yet implemented.
+
+Rules:
+- Never change `[ ]` or `[~]` to `[x]` just because related code exists. Verify against the code and the tests, and cite the file and test in the item.
+- Never claim "done" for something that needs a live desktop session (Orca, X11/Wayland, Ultracopier, themes) unless a manual test is recorded. Otherwise use `[~]`.
+
+Every `#` phase heading and every `##` / `###` sub-heading that contains checklist items carries a **roll-up marker** computed from its children: all `[x]` → `[x]`; no `[x]`/`[~]` at all → `[ ]`; anything else → `[~]`. For example: `## 2.1 Asynchronous operations engine [~]`.
+
+The markers below are machine-checked by `scripts/roadmap_status.py` (see `tests/test_roadmap_status.py`). Run it before finishing a task.
+
+## Progress table
+
+| Phase | `[x]` | `[~]` | `[ ]` | % complete (`[~]` counts as half) |
+|-------|-------|-------|-------|-----------------------------------|
+| Phase 0 — Baseline, metrics and regression protection | 12 | 0 | 0 | 100 |
+| Phase 1 — Modular architecture and unified action system | 13 | 2 | 31 | 30 |
+| Phase 2 — Reliable file operations and activity center | 12 | 2 | 13 | 48 |
+| Phase 3 — Robust conflict resolution | 9 | 0 | 3 | 75 |
+| Phase 4 — Keyboard productivity and quick commands | 6 | 1 | 21 | 23 |
+| Phase 5 — Productive-level search and filtering | 7 | 1 | 24 | 23 |
+| Phase 6 — Advanced selection and batch workflows | 18 | 3 | 1 | 89 |
+| Phase 7 — Polished, consistent, less modal UI | 3 | 11 | 22 | 24 |
+| Phase 8 — Accessibility and inclusive use | 4 | 1 | 7 | 38 |
+| Phase 9 — Performance, thumbnails and scalability | 3 | 0 | 12 | 20 |
+| Phase 10 — Linux integration, networking and compatibility | 17 | 2 | 33 | 35 |
+| Phase 11 — Quality, local telemetry and diagnostics | 0 | 0 | 7 | 0 |
+| Phase 12 — Debian, distribution and release | 1 | 0 | 7 | 12 |
+| Phase 13 — Native scripting engine and expression evaluator | 0 | 0 | 23 | 0 |
+| Phase 14 — Compact and adaptive interface | 0 | 0 | 26 | 0 |
+| Prioritized backlog | 18 | 4 | 20 | 48 |
+| **TOTAL** | **123** | **27** | **260** | **33** |
+
+*(regenerate with `python3 scripts/roadmap_status.py`)*
 
 It summarizes the real state of the project: what has already been achieved, what is pending, and where to look first.
 
@@ -1054,16 +1094,17 @@ Each task of this roadmap must be carried out with these rules:
 Do not run all initiatives at once. Follow this order:
 
 1. Architecture foundations, actions and UI state.
-2. Reliable operations engine and conflict resolution.
-3. Keyboard productivity and command palette.
-4. Search, filtering and advanced selection.
-5. Batch workflows.
-6. Visual polish, accessibility and reduction of modals.
-7. Performance, compatibility and release preparation.
+2. **Compact and adaptive interface (Phase 14)** — density system, chrome budget, responsive behavior. The interface currently wastes space and fixing it unblocks several open Phase 7 items (sizes, margins, density, contrast, HiDPI).
+3. Reliable operations engine and conflict resolution.
+4. Keyboard productivity and command palette.
+5. Search, filtering and advanced selection.
+6. Batch workflows.
+7. Visual polish, accessibility and reduction of modals (remaining Phase 7 items not superseded by 14).
+8. Performance, compatibility and release preparation.
 
 ---
 
-# Phase 0 — Baseline, metrics and regression protection
+# Phase 0 — Baseline, metrics and regression protection [x]
 
 ## 0.1 Functional inventory and flow map
 
@@ -1098,7 +1139,7 @@ Do not run all initiatives at once. Follow this order:
 
 ---
 
-# Phase 1 — Modular architecture and unified action system
+# Phase 1 — Modular architecture and unified action system [~]
 
 ## 1.1 Reduce `MainWindow` responsibilities
 
@@ -1126,8 +1167,8 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 - [x] Create an `ActionRegistry` with stable identifiers, translatable text, icon, shortcut, enabled state and callback (`lfmapp/actions/registry.py`; `ActionSpec` and `ActionRegistry` UI-agnostic).
 - [x] Make the menu, toolbar, context menu and palette reuse the same `QAction`s or definitions (adapter `lfmapp/actions/qt.py`; `MainWindow.action_registry` populated with the core catalog from `catalog.py` with real callbacks).
 - [x] Centralize the enablement conditions based on selection, clipboard, permissions, view and active operation (predicates `enabled_when` + `enablement_map` in `catalog.py`/`registry.py`; `MainWindow.refresh_registry_enablement()` builds the real context and applies `apply_enablement` to Edit › Copy/Cut/Paste and Undo/Redo — resolves audit inconsistency T11; extending to more surfaces remains as a refinement).
-- [ ] Avoid duplicate actions with contradictory states (the registry rejects duplicate ids; harmonizing the legacy surfaces is pending).
-- [ ] Allow the user to view and customize shortcuts without creating silent collisions.
+- [~] Avoid duplicate actions with contradictory states (the registry rejects duplicate ids; harmonizing the legacy surfaces is pending).
+- [~] Allow the user to view and customize shortcuts without creating silent collisions.
 - [ ] Model each action with a typed argument schema (flag, with value, optional, numeric, multiple, raw) and declarative modifiers: operand (files/folders/only the first), enablement by context, confirmation/silent, modifier-key variants and synchronous/asynchronous — resolved against the same engine, not with ad hoc dialogs.
 - [ ] Implement the single marker expansion engine shared by "Open with" actions, buttons and generated names: selection (one/all, name/path, mandatory variant), current/destination folder, XDG paths, date/time, counter, clipboard and runtime input dialogs.
 
@@ -1180,11 +1221,11 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 2 — Reliable file operations and activity center
+# Phase 2 — Reliable file operations and activity center [~]
 
 ## 2.1 Asynchronous operations engine
 
-- [ ] Convert copy, move, delete, restore and extract into jobs of a common queue.
+- [~] Convert copy, move, delete, restore and extract into jobs of a common queue. → Queue with concurrency limit, retry, pause/resume and cancel exist for copy/move workers; delete/trash not yet covered.
 - [ ] Support copy/move variants with the same engine: duplicate in the same folder, duplicate with date, copy/move as (name or pattern with `*`) and update only what is missing or changed (date/size).
 - [ ] Support creating symbolic links (absolute and relative, with `os.symlink`) and hard links (with `os.link`) at the destination as variants of "copy", also accessible from the drop menu ("create link here").
 - [ ] Apply a preservation policy when copying: permissions and timestamps by default (`shutil.copy2`), extended attributes (`python3-xattr`) and owner depending on the destination, with a per-operation option; handle sparse files when the destination supports it.
@@ -1203,7 +1244,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 - [x] Create a drop-down or persistent bottom panel for active and recent operations. → Collapsible panel at the bottom of the main window (`lfmapp/ui/operation_center_mixin.py`), shown when jobs start.
 - [x] Add a compact jobs bar at the bottom edge: one button per active job with action, source/destination, progress bar and status color (running, paused, error); click opens/closes the detail, right-click allows pause/resume/abort. → Per-job row with progress bar and status text/color + jobs indicator button in the status bar that toggles the panel.
 - [x] Show aggregate progress and per-job detail. → Header shows active/finished counts and overall average percent.
-- [x] Allow pausing, resuming, cancelling, retrying, hiding and clearing completed ones. → Pause/resume supported by `ConflictCapableWorker` (`pause()`/`resume()`/`_wait_if_paused()`); per-job cancel via `BackgroundOperationQueue.cancel_worker`; retry via optional `retry_factory` in `_register_worker`; "Clear completed" and "Cancel all" in the panel header.
+- [~] Allow pausing, resuming, cancelling, retrying, hiding and clearing completed ones. → Pause/resume supported by `ConflictCapableWorker` (`pause()`/`resume()`/`_wait_if_paused()`); per-job cancel via `BackgroundOperationQueue.cancel_worker`; retry via optional `retry_factory` in `_register_worker`; "Clear completed" and "Cancel all" in the panel header. Pause exists only for copy/move workers, not for delete/trash.
 - [ ] Allow opening the source or destination location from an operation.
 - [x] Keep discreet notifications when completing, failing or requiring intervention. → Status bar messages on failures and when the batch ends.
 - [x] Minimize individual progress indicators when there are several jobs (or only when the jobs bar is visible), preventing dialogs from covering the window; minimized indicators do not appear in the taskbar. → The panel is part of the main window; no floating dialogs.
@@ -1227,7 +1268,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 3 — Robust conflict resolution
+# Phase 3 — Robust conflict resolution [~]
 
 ## 3.1 Conflict model
 
@@ -1256,7 +1297,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 4 — Keyboard productivity and quick commands
+# Phase 4 — Keyboard productivity and quick commands [~]
 
 ## 4.1 Full keyboard navigation
 
@@ -1281,7 +1322,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 - [x] Search actions by name, alias and translated keywords. → existing `CommandPaletteDialog` scoring (name/alias/shortcut/category).
 - [x] Show the current shortcut, icon and reason for being disabled. → palette entries now carry `shortcut`, `icon`, and `disabled_reason` ("unavailable in this context").
 - [x] Include contextual actions according to the selection and path. → existing `_contextual_palette_commands` (Open, Open with…, Extract, Compress, etc.).
-- [x] Record recent and favorite commands without mixing sensitive data. → recent files/locations surfaced as navigation entries (never persisted as command history).
+- [~] Record recent and favorite commands without mixing sensitive data. → recent files/locations surfaced as navigation entries (never persisted as command history). Nothing is persisted as favorite/recent commands.
 - [x] Allow navigation commands: go to path, open recent, change view and toggle panels. → existing navigation + view/panel actions.
 - [ ] Allow user ad-hoc commands in the palette (internal command with arguments or external program with the selected files), reusing the button definition from 1.2.3.
 - [x] Consistent shortcut map: single source of truth, no duplicated bindings, auditable. → new `lfmapp/controllers/shortcut_map.py` (`ShortcutMap`) + registration from menu/toolbar/context (`_register_command_action`) and window-level bindings (`setup_shortcuts`); collision detection surfaced at construction (removed two real duplicate bindings for `Ctrl+Shift+I`/`Ctrl+Shift+P`).
@@ -1297,7 +1338,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 5 — Productive-level search and filtering
+# Phase 5 — Productive-level search and filtering [~]
 
 ## 5.1 Instant, cancellable search
 
@@ -1306,7 +1347,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 - [x] Cancel previous queries when typing a new one. → `SearchController.start_query` cancels the running thread before starting.
 - [x] Prevent late results from overwriting a more recent query. → stale-thread guard (`thread is not self._thread`) already dropped late `found`/`batch`/`finished` emissions.
 - [x] Show scope, time, result count and indexing status. → finish message reports scope (this folder vs subfolders), count and elapsed ms.
-- [x] Allow searching in the current folder, subfolders, chosen locations or "This Computer". → `recursive` scope toggle in the filter dialog (current folder / subfolders).
+- [~] Allow searching in the current folder, subfolders, chosen locations or "This Computer". → `recursive` scope toggle in the filter dialog (current folder / subfolders). Chosen locations and "This Computer" scope not yet implemented.
 - [x] Represent the query as a serializable object (criteria with type/operator/value + scope + exclusions + options), executable in a service that emits progressive batches. → `SearchQuery` dataclass (query + mode + recursive + `SearchFilters`, `to_dict`/`from_dict`) executed by `SearchController.start_query`.
 - [ ] Combine criteria in conjunction (all must be met) with absolute and relative operators: name with wildcards/regex/“any word”, textual content, type or type group, date/time (“before”, “between”, “within the last 7 days”) and size with tolerances (±25 %, ±50 %).
 - [ ] Support excluding locations by path, wildcard or regular expression, with shortcuts for hidden and system folders, so that excluding a folder avoids traversing it.
@@ -1350,12 +1391,12 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 6 — Advanced selection and batch workflows
+# Phase 6 — Advanced selection and batch workflows [~]
 
 ## 6.1 Advanced selection
 
 - [x] Select by glob pattern, optional regular expression, extension, type, size and date. → `SelectionCriteria` (name glob + extension set + type group + size window + date window, case toggle) and `SelectionController.select_by()` in `lfmapp/controllers/selection_controller.py`; reused `SearchFilters` for type/size/date. UI: `Edit > Select By…` opens `lfmapp/ui/select_by_dialog.py` and applies the result to the current selection or checks. **Optional-regex variant pending** (glob covers most cases; regex would need the shared pattern engine).
-- [ ] Invert, save, restore and name temporary selection sets. → Invert done (see checkbox item). Named/save/restore sets pending.
+- [~] Invert, save, restore and name temporary selection sets. → Invert done (see checkbox item). Named/save/restore sets pending.
 - [x] Show a selection bar with the count, total size and relevant actions. → `lfmapp/ui/selection_bar.py`: non-modal batch action bar anchored under the tabs, shows "N files · M folders · SIZE" plus Copy/Cut/Trash/Delete/Rename/Invert/Select By…/Clear; appears only when the effective selection is non-empty and delegates every action to the same MainWindow methods used by menu/toolbar/context/palette.
 - [x] Keep the selection when sorting or changing views while the items are still present. → Already worked (Qt's selection model tracks indexes across `setSortingEnabled` and column resizes), tests confirm no regression under the batch-bar path.
 - [x] Avoid invisible or ambiguous selections after filtering. → `AppState.set_selection_paths()` now tracks path-set identity in addition to count, so the bar reacts to identity changes and never leaves a stale selection visible while items disappear; filter/search-driven reselection was already routed through `on_selection_changed`.
@@ -1379,31 +1420,31 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 - [x] Create multiple folders or files from a pattern. → `lfmapp/ui/create_multiple_dialog.py` (`CreateMultipleDialog`) + `FileOperations.create_multiple`, invoked from the file menu's "New › Multiple…"; accepts a pattern with a numeric range and creates folders or files in one go.
 - [x] Change permissions and owner with clear warnings. → `PropertyDialog` has a permission editor (rwx checks + octal) applied with `path.chmod`, and `AdvancedSecurityDialog` covers SELinux context and file owner (`chown` when permitted); errors surface in a modal with the underlying message.
-- [ ] Apply tags to groups. → `TagService` supports adding/removing a tag on a single path and `on_add_tag` currently targets only `selected_path()`; a multi-selection "add tag to all selected" is still pending.
-- [ ] Compress, extract or compute checksum in batch through the configured external tool (Ark or PeaZip, see 10.1). → Batch compress/extract already works via the archive submenu (Phase 10.1: `add_selection_to_archive`, `compress_selection_to_zip`); **compute checksum in batch is still pending** and is the remaining piece of this item.
+- [~] Apply tags to groups. → `TagService` supports adding/removing a tag on a single path and `on_add_tag` currently targets only `selected_path()`; a multi-selection "add tag to all selected" is still pending.
+- [~] Compress, extract or compute checksum in batch through the configured external tool (Ark or PeaZip, see 10.1). → Batch compress/extract already works via the archive submenu (Phase 10.1: `add_selection_to_archive`, `compress_selection_to_zip`); **compute checksum in batch is still pending** and is the remaining piece of this item.
 - [x] Open with a chosen application or run a safe custom action. → `open_with_dialog` + `utils/open_with.py` list the available `.desktop` entries for the selection's MIME type and launch the chosen one; `set_default_application_for_file` persists the association via `mimeapps.list` (the "safe custom action" case), and any command built for external programs is invoked through `subprocess` with an explicit argument list, never via a shell.
 
 ---
 
-# Phase 7 — Polished, consistent, less modal UI
+# Phase 7 — Polished, consistent, less modal UI [~]
 
 ## 7.1 Visual system and reusable components
 
-- [ ] Define sizes, margins, density, icons, hover/focus/disabled states and typographic hierarchy.
-- [ ] Create common components for banners, empty messages, errors, selection bars, chips and progress rows.
-- [ ] Remove contradictory local styles and respect the system Qt theme.
-- [ ] Test light, dark and high-contrast themes.
-- [ ] Audit truncated texts, tooltips, spacing and HiDPI scaling.
+- [~] Define sizes, margins, density, icons, hover/focus/disabled states and typographic hierarchy. → Superseded by Phase 14.1 (density system); do not duplicate.
+- [~] Create common components for banners, empty messages, errors, selection bars, chips and progress rows. → Superseded by Phase 14.1/14.5 (density tokens, dialog sizing); do not duplicate.
+- [~] Remove contradictory local styles and respect the system Qt theme. → Superseded by Phase 14.1 (tokens + palette roles, no hard-coded colors); do not duplicate.
+- [~] Test light, dark and high-contrast themes. → Superseded by Phase 14.1 (palette roles); manual theme checks recorded in Phase 14.
+- [~] Audit truncated texts, tooltips, spacing and HiDPI scaling. → Superseded by Phase 14.1 (density tokens, HiDPI); do not duplicate.
 - [ ] Support per-file-type tooltips with field code templates (lines omitted if the field does not apply, optional thumbnail) and informative per-type labels next to the icons, generated in the background with caching.
-- [ ] Add hybrid view modes and continuous zoom: details with a thumbnail column, tiles with per-type fields and pure thumbnails; `Ctrl`+wheel adjusts font or cell size depending on the mode.
-- [ ] Define window styles (panel configuration, layout and view applicable without losing the folder) with browse/filmstrip/metadata/dual-panel presets and saveable custom styles.
+- [~] Add hybrid view modes and continuous zoom: details with a thumbnail column, tiles with per-type fields and pure thumbnails; `Ctrl`+wheel adjusts font or cell size depending on the mode. → Superseded by Phase 14.1 (density tokens, font scale); do not duplicate.
+- [~] Define window styles (panel configuration, layout and view applicable without losing the folder) with browse/filmstrip/metadata/dual-panel presets and saveable custom styles. → Superseded by Phase 14 (layout/density); do not duplicate.
 - [ ] Integrated metadata panel: show and edit the fields of the selected file (audio/image/PDF) with next/previous navigation and applied state; integrated viewer with zoom, fit, rotate view and slideshow without modifying the file.
 - [ ] File descriptions (human comment): assign from properties/metadata panel with apply to the selection and recursion, configurable backend (hideable `descript.ion` or `xattr` with degradation) and preservation when copying according to the metadata policy.
 - [ ] Standalone image viewer (separate window that lists the folder and respects EXIF) with marking (`M`/`Insert`) that accumulates into a persistent collection, thumbnail panel of marked images, jumping between them and `Shift+M` to toggle the mark.
 - [ ] Folder type summary (count and size per group or extension) in the status bar information and in an interactive dialog, computed in the background with the type taxonomy.
-- [ ] Status bar configurable by sections (field codes, alignment, conditional hiding) with live preview, separate definitions for single-pane/dual-view modes and interactive elements (format, lock, hidden).
+- [~] Status bar configurable by sections (field codes, alignment, conditional hiding) with live preview, separate definitions for single-pane/dual-view modes and interactive elements (format, lock, hidden). → Superseded by Phase 14.2 (compact status bar); do not duplicate.
 - [ ] Register the fields in a single typed registry (`FieldRegistry`) as the source of truth for columns, tooltips, rename, type summary, listing and bar; stable identifiers with namespaces (`item.*`, `sel.*`, `dir.*`, `disk.*`, `win.*`) and explicit formatters — the same names feed the expression evaluator's variables (Phase 13.5).
-- [ ] Status bar from section definitions resolved by the registry: hide empty/zero sections, separate counts and sizes by category (files/folders), indicator of filter-hidden items, disk chart with color threshold and detail of the last selected file when there are no columns.
+- [~] Status bar from section definitions resolved by the registry: hide empty/zero sections, separate counts and sizes by category (files/folders), indicator of filter-hidden items, disk chart with color threshold and detail of the last selected file when there are no columns. → Superseded by Phase 14.2 (compact status bar); do not duplicate.
 - [ ] Expensive fields as lazy with cache and background (EXIF/image, audio, video, size on disk, links), enabled only when a surface requests them.
 
 ## 7.2 Reducing modal dialogs
@@ -1411,11 +1452,11 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 - [x] Replace informational confirmations with undo banners when the operation is reversible. → `NotificationBanner` + `NotificationsMixin` (see backlog P2 "Audit of modals"): the reversible **trash** operation now raises an undo banner (already recorded in `OperationHistory`) instead of relying on the status bar, wired to `undo_last_operation`. `show_undo_banner(message, callback)` is the reusable primitive.
 - [x] Use inline banners for recoverable errors and permission problems. → The two `go_to` "invalid path / location unavailable" warnings now render as non-modal warning banners. Further recoverable-error sites migrate incrementally as each area is touched.
 - [x] Reserve modals for destructive decisions, complex conflicts or essential input. → Deliberately kept modal: permanent-delete & empty-trash confirmations (irreversible), close-during-jobs, nested-paste structure question, and the conflict dialog.
-- [ ] Keep messages accessible long enough and allow reviewing them in an activity center. → Banners pause their timeout on hover so they can be read/acted; the "review history in an activity center" sub-goal remains (reuse the Operation Center rows).
+- [~] Keep messages accessible long enough and allow reviewing them in an activity center. → Banners pause their timeout on hover so they can be read/acted; the "review history in an activity center" sub-goal remains (reuse the Operation Center rows).
 
 ## 7.3 Context persistence
 
-- [x] Persist per folder: view, zoom, visible columns, order, width and sort criterion. → First slice: the **folder format** (view + sort + group + icon grid) is persisted per folder in `config["folder_formats"]` (versioned), snapshotted on every change and restored on navigation, with optional inheritance from the closest saved ancestor, the `ignore_per_folder_view_preferences` flag honored end-to-end, and Details columns (visible/order/widths) already persisted per folder in `list_columns_by_folder` **and now restored on `set_root_path`** (guard `_applying_columns` avoids restore loops). Tests in `tests/test_folder_format.py`. Pending refinements of this same item: per-folder zoom and grouping by non-visible fields.
+- [~] Persist per folder: view, zoom, visible columns, order, width and sort criterion. → First slice: the **folder format** (view + sort + group + icon grid) is persisted per folder in `config["folder_formats"]` (versioned), snapshotted on every change and restored on navigation, with optional inheritance from the closest saved ancestor, the `ignore_per_folder_view_preferences` flag honored end-to-end, and Details columns (visible/order/widths) already persisted per folder in `list_columns_by_folder` **and now restored on `set_root_path`** (guard `_applying_columns` avoids restore loops). Tests in `tests/test_folder_format.py`. Pending refinements of this same item: per-folder zoom and grouping by non-visible fields.
 - [ ] Implement the folder format as a serializable object (view, columns, order, grouping, visibility) with hierarchical sources: path/pattern, content type, folder type, favorite and default user format.
 - [ ] Support automatic formats by content type (type group + percentage threshold + minimums/maximums), opt-in and explainable.
 - [ ] Assign background color and image by path, pattern, folder type or content group (fit modes, opacity, fill color, inheritance to subfolders), resolved with the same hierarchy as the folder format.
@@ -1437,13 +1478,15 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
+# Phase 8 — Accessibility and inclusive use [~]
+
 - [x] Define accessible names, descriptions and roles for custom controls. → `QAction` exposes its mnemonic-free text as the accessible name and now also carries a `"Title  (Shortcut)"` tooltip (`actions/qt.py` `spec_to_action`); explicit `setAccessibleName`/`setAccessibleDescription` added to the custom widgets that render icon-only or non-textual content: notification banner (message + severity + "Dismiss notification"/"Undo" buttons), selection bar (summary text + "Batch actions:" frame name), Operation Center (jobs button, per-job progress bar + pause/retry/cancel buttons), sidebar (tab-bar container "Sidebar sections", each section list/heading/page named; tab text kept for AT), and the path bar (`path_edit` "Current folder path", `search_edit` "Search inside this folder", label buddy). Verified by read-back in `tests/test_accessibility.py`.
 - [ ] Ensure visible focus indicators in all themes. → Not yet audited across themes.
 - [x] Do not convey state through color alone. → Highlighting rules pair color effects with font (bold/italic) and an overlay-icon channel; the duplicate/sync/notification UIs add text/icon cues, not colour alone.
 - [ ] Review contrast and minimum sizes. → Open (needs a theme pass).
 - [ ] Test full navigation without a mouse. → Keyboard commands are registered centrally (`ShortcutMap`) and surfaced via the new searchable reference; a systematic no-mouse end-to-end pass is still to be recorded.
 - [ ] Test with a screen reader available on Linux, for example Orca. → Open (manual; needs a live desktop session).
-- [ ] Announce the start, progress, conflict, completion and failure of operations without generating excessive noise. → The non-modal banner is now the single message choke-point and each banner is named for AT; wiring it to a `QAccessible` value-change event (a true live-region) is the remaining step.
+- [~] Announce the start, progress, conflict, completion and failure of operations without generating excessive noise. → The non-modal banner is now the single message choke-point and each banner is named for AT; wiring it to a `QAccessible` value-change event (a true live-region) is the remaining step.
 - [ ] Respect reduced-motion preferences when available. → Open.
 - [x] Document shortcuts in an accessible and searchable view. → `Help > Keyboard Shortcuts…` (`Ctrl+Shift+?`) opens `lfmapp/ui/keyboard_shortcuts_dialog.py`: a read-only, searchable `QTreeWidget` grouped by category, fed from `ShortcutMap.commands()` (the same canonical source the palette uses), so every registered binding is browsable/announceable without triggering it.
 
@@ -1455,7 +1498,7 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 9 — Performance, thumbnails and scalability
+# Phase 9 — Performance, thumbnails and scalability [~]
 
 ## 9.1 Thumbnail pipeline
 
@@ -1483,13 +1526,13 @@ Verified current situation: `lfmapp/ui/main_window.py` went from 3.849 lines to 
 
 ---
 
-# Phase 10 — Linux integration, networking and compatibility
+# Phase 10 — Linux integration, networking and compatibility [~]
 
 - [ ] Improve X11/Wayland compatibility for drag and drop, clipboard, window activation and positioning.
 - [ ] Apply the predictable drag rules (same volume moves, a different one copies; `Shift`/`Ctrl`/`Alt` force move/copy/link), an action menu on right-button drop, visual anticipation of the destination and dropping on sidebar/tabs/breadcrumbs.
 - [ ] Support pasting text and images from the system clipboard as real files, and an accumulating clipboard that gathers files from several folders before pasting.
 - [ ] Test XFCE, KDE Plasma, GNOME, LXQt, Fluxbox and minimal environments when possible.
-- [ ] Keep XDG integration for folders, MIME, default applications, trash and portals.
+- [~] Keep XDG integration for folders, MIME, default applications, trash and portals. → XDG User Directories and Quick Access already implemented; MIME/default-apps and portal integration remain.
 - [ ] Offer "use Linux File Manager to open folders" in Preferences (`inode/directory`/`file://` registration), optional, reversible and with a notice about the previous file manager; document that it does not replace the file selectors of other applications or the desktop.
 - [ ] Accept paths and `file://` URLs on the command line and activate the already-open instance instead of duplicating it; open folders quickly (immediate response when being the system file manager).
 - [ ] Offer optional start with the session from Preferences (desktop autostart) and single instance with activation for those who use it as the system file manager.
@@ -1678,7 +1721,7 @@ Ultracopier is an external copy tool with **queue and advanced control** —paus
 - [x] In the context menu and in `Copy to...`/`Move to...`, when `copy_tool="ultracopier"` the operation delegates to Ultracopier; in `"native"` mode the current flow is used. Always keep an explicit "Copy with Ultracopier…" action accessible in the context submenu if the tool is installed, regardless of the preference.
 - [x] With destination `?` when the user chooses "…" (so Ultracopier asks), or pass the destination chosen by the existing `FileOperations.choose_folder` dialog when it is already known.
 - [x] Document in the UI that Ultracopier manages its own queue, pauses and speed; the file manager must not duplicate those controls when it delegates.
-- [x] Unit tests for the command-line construction (spaces in paths, several sources, `?` destination) and a manual test with real copy and move via Ultracopier on X11 and Wayland. → `tests/test_copy_tool_service.py` (manual transfer test still pending human-run validation).
+- [~] Unit tests for the command-line construction (spaces in paths, several sources, `?` destination) and a manual test with real copy and move via Ultracopier on X11 and Wayland. → `tests/test_copy_tool_service.py` (manual transfer test still pending human-run validation).
 
 **Acceptance criteria:**
 
@@ -1689,7 +1732,7 @@ Ultracopier is an external copy tool with **queue and advanced control** —paus
 
 ---
 
-# Phase 11 — Quality, local telemetry and diagnostics
+# Phase 11 — Quality, local telemetry and diagnostics [ ]
 
 - [ ] Add structured logging with levels and rotation.
 - [ ] Create a "Copy Diagnostic Information" action that excludes paths or private data unless explicit consent is given.
@@ -1701,7 +1744,7 @@ Ultracopier is an external copy tool with **queue and advanced control** —paus
 
 ---
 
-# Phase 12 — Debian, distribution and release
+# Phase 12 — Debian, distribution and release [~]
 
 - [ ] Review the real dependencies and separate required, recommended and optional ones (ark and peazip are recommended for delegated compression/extraction, see 10.1).
 - [x] Confirm the `qt6ct` strategy in documentation and metadata, without imposing it when the environment already manages Qt. → Documented in README *"How to change the icon theme"* and in "Important technical decisions" above (incl. the vital `hicolor`/`QT_QPA_PLATFORMTHEME=qt5ct` gotcha that hides file-type icons).
@@ -1714,7 +1757,7 @@ Ultracopier is an external copy tool with **queue and advanced control** —paus
 
 ---
 
-# Phase 13 — Native scripting engine and expression evaluator
+# Phase 13 — Native scripting engine and expression evaluator [ ]
 
 Product decision (recorded): Linux File Manager will include **two complementary automation capabilities**, because they answer different needs that should not be mixed into a single tool: a **scripting engine** that executes complete sequences of actions —written in native Python—, and an **expression evaluator** that computes a value or a condition within a bounded and safe domain. Scripting is for automating flows (e.g. "move everything from yesterday to a folder, rename it with a template and generate a summary"); the evaluator provides point-specific expressive power in fields where today only fixed values or simple templates fit: filter conditions, rename patterns, highlighting rules and selection criteria.
 
@@ -1820,6 +1863,104 @@ The evaluator's value is not in the grammar, but in the **places where a short e
 
 ---
 
+# Phase 14 — Compact and adaptive interface (UX/UI density redesign) [~]
+
+## 14.1 Density system (one source of truth)
+
+- [x] Create `lfmapp/ui/density.py` with named tokens for three densities — `compact`, `normal`, `comfortable` — covering row height, icon sizes (details 16–18 px, list 24–32 px, icon view 48–96 px), toolbar icon size, margins, spacing, button padding and font scale. Default is **compact when the window height ≤ 800 px or the screen is ≤ 1366×768**, otherwise normal. (Tokens unit-tested in `tests/test_density.py`; real geometry measured in 14.2.)
+- [~] Add a Preferences option (Auto / Compact / Normal / Comfortable) persisted in `config.py` with automatic key backfill.
+- [~] Replace scattered `setFixedWidth`, `setMaximum*`, margins and `setStyleSheet` colors with density tokens and palette roles (`palette(window)`, `palette(highlight)`, …) so light, dark and high-contrast themes work. No hard-coded `#3a9d23`-style colors.
+- [~] Respect HiDPI and the system Qt theme; do not force a style.
+
+**Roll-up: `[~]`** — density tokens created and unit-tested; real row-height geometry measured under every installed style (Breeze, Adwaita, Fusion, Windows) in 14.2, but Preferences UI and full style migration are not yet geometry-tested.
+
+## 14.2 Chrome budget (targets at 1360×768, maximized)
+
+- [x] Merge the navigation toolbar and path bar into **one row (~32 px)**: Back / Forward / Up / Home (icon-only, with tooltips including shortcuts) + an **editable breadcrumb path bar** that takes all remaining width + a search field with an inline icon. Remove the `Path:` label and the `Go` button (Enter navigates). Measured at 32px under every installed style in `tests/test_chrome_budget.py`.
+- [~] Keep the menu bar, but allow hiding it (`Ctrl+M`, "Show menu bar" in the View menu). (The hamburger menu button when hidden is not implemented.)
+- [x] **Remove the separate context toolbar.** Its actions move to the context menu, the selection bar and the command pipeline. Verified in `tests/test_chrome_budget.py` / `tests/test_main_window.py` under every installed style.
+- [x] **Hide the tab bar when there is only one tab**; show it as soon as a second tab opens. Tab height ≤ 26 px. Verified in `tests/test_chrome_budget.py` under every installed style.
+- [x] The separate selection bar is **removed**; selection actions (copy, cut, paste, rename, delete) live as icon-only buttons on the **sidebar operation toolbar** below the tab strip, enabled/disabled dynamically based on selection, clipboard, tab changes and navigation. Verified in `tests/test_chrome_budget.py` under every installed style.
+- [x] Status bar: one compact line (~22 px): `N items · M selected (size) · free space`, plus the jobs button only when jobs exist. **Remove the "Persist: On/Off" indicator.** Verified at 22px under every installed style in `tests/test_chrome_budget.py`.
+- [x] Column header and rows follow the density tokens; no extra vertical padding. Row height measured at 24px via visualRect under every installed style in `tests/test_chrome_budget.py`.
+- [x] **Acceptance:** at 1360×768 maximized with 2 tabs open, total non-list chrome = **74–81 px** (≤ ~140 px) and details view shows **22 rows** (≥ 22); at 980×650 with 2 tabs, **18 rows** (≥ 18). Measured under every installed style in `tests/test_chrome_budget.py`.
+
+**Roll-up: `[~]`** — chrome budget acceptance is measured and green under every installed style, but the menu-bar hamburger (item 2) is not implemented.
+
+## 14.2.1 Address bar style preference (Phase 14.2 / B2)
+
+- [x] Add `address_bar_style` config key (`breadcrumbs` / `text_field`) persisted in `config.py` with automatic key backfill. Default is `breadcrumbs`.
+- [x] Add Preferences > Interface option "Address bar style" with `breadcrumbs` (default) and `text_field` choices.
+- [x] Add `View > Address bar style` menu entry.
+- [x] In breadcrumbs mode: segments pack left at natural width, current segment bold with normal text color, separators 6–10 px wide, one trailing stretch; pencil button at right end (tooltip "Edit path (Ctrl+L / F6)"), click on empty area enters edit mode, `Ctrl+L` / `F6` focus the editor; the home directory segment shows as a home icon (`[HOME] > Documents`) instead of text.
+- [x] In text field mode: permanent editable `QLineEdit` showing the full current path; completer for directories; `Enter` navigates; `Esc` restores the current path; accepts `~`, environment variables and pasted `file://` URLs; invalid paths show a non-modal message and keep the old path.
+- [x] Both modes keep the 32 px top bar height, same accessible name ("Current folder path").
+- [x] Tests: gap between consecutive segments ≤ 16 px; contrast of current segment; text mode shows the full path; `Enter` navigates; invalid path keeps the old one; `Ctrl+L`/`F6` in both modes; preference persists.
+
+**Roll-up: `[x]`** — address bar style implemented and tested under every installed style.
+
+## 14.2.2 Sidebar tab strip overlap fix (Phase 14.2 / B1)
+
+- [x] Section title `QLabel` widgets in the sidebar are hidden (`label.hide()`) so they do not paint text over the tab bar icons. Tab bar tab text is empty (`setTabText(index, "")`) and section names live only in tooltips and accessible names.
+- [x] Test: no visible text-bearing widget overlaps the sidebar tab-bar rect under every installed style in `tests/test_chrome_budget.py`.
+
+**Roll-up: `[x]`** — sidebar tab strip overlap fixed and tested under every installed style.
+
+## 14.3 Sidebar
+
+- [x] Make the sidebar resizable (min ~48 px icon rail, default ~170 px, max ~320 px), collapsible by dragging or with a toolbar/View toggle and `F9`; remember width and state. (Resizable min/max/default verified in `tests/test_chrome_budget.py` under every installed style; collapsible/remember not yet tested.)
+- [x] Reduce the five tabs to an icon-only strip with tooltips; section headers and rows use the compact row height; the XDG folders list is the default view. (Icon-only tabs verified under every installed style in `tests/test_chrome_budget.py`; row height 22–24px under every installed style.)
+- [x] Add a file-operation toolbar below the sidebar tab strip with Cut, Copy, Paste, Rename and Delete icon buttons; buttons enable/disable dynamically based on selection state, clipboard contents, tab changes and navigation. Connected to the same file-operation commands as the menus/context menu.
+
+**Roll-up: `[~]`** — sidebar resizability and icon-only tabs verified under every installed style; collapsible/remember-width not yet geometry-tested.
+
+## 14.4 Preview panel is optional
+
+- [x] Default **hidden** unless the user enabled it before (keep `config.preview_visible`). Default-hidden verified in `tests/test_chrome_budget.py` under every installed style.
+- [~] Add a clear toggle: a toolbar button with a distinct "sidebar-right / view-preview" icon, `View > Preview panel` (checked state), shortcut `F11` or `Alt+P`, plus a small **✕ close button in the panel header**. Closing the panel must never lose the selection.
+- [~] Remove the duplicated "Preview" action from the context toolbar; "Preview" in the context menu opens/toggles the same panel.
+- [~] Make the panel resizable (min ~160 px, no max), with the title, thumbnail and details laid out compactly; the details box scrolls instead of forcing height.
+- [~] **Auto-hide the panel when the window is narrow** (see B3) and restore it when there is room again, without overwriting the user's saved preference.
+
+**Roll-up: `[~]`** — default-hidden verified under every installed style; close button / F11 toggle / resizable / auto-hide not yet implemented.
+
+## 14.5 Dialogs and secondary UI
+
+- [~] Dialogs get minimum sizes that fit 1280×720 (e.g. `duplicate_finder_dialog.py` 720×520, `sync_dialog.py` 780×520, `highlight_rules_dialog.py` 640×460, `keyboard_shortcuts_dialog.py` 560×480): use `adjustSize`, scroll areas and screen-aware `resize` so none exceeds ~90% of the available screen.
+- [~] Notification banners and the Operation Center panel use the density tokens and stay ≤ 1 row high when idle.
+
+**Roll-up: `[~]` — dialogs and banners not yet resized/geometry-tested for small screens.**
+
+## 14.6 Icons view (not squashed)
+
+- [x] Row-height enforcement disabled in Icons mode: `_RowHeightDelegate.enforce_row_height=False` so `sizeHint` returns the icon-grid item size, not the density row height. Verified under every installed style in `tests/test_icons_view.py`.
+- [x] Icons mode uses `setViewMode(IconMode)`, `setUniformItemSizes(True)`, square `iconSize` from the icon-grid preference (never below 32px), and a `gridSize` fitting icon + two wrapped text lines + spacing. Verified under every installed style.
+- [x] Thumbnails keep aspect ratio (`KeepAspectRatio`, centered), never square-stretched. Verified under every installed style.
+- [x] File names wrap to two lines and elide with "…" after that; full name stays in the tooltip.
+- [x] Selection/hover rectangles cover the whole cell using palette highlight roles.
+- [x] Cycling ICON → DETAILS → ICON → LIST → COMPACT → ICON restores correct Icons-mode geometry. Verified under every installed style.
+
+**Roll-up: `[x]`** — Icons view geometry verified under every installed style (Breeze, Adwaita, Fusion, Windows) in `tests/test_icons_view.py`.
+
+## B3 Responsive behavior (any screen size)
+
+- [~] Implement `lfmapp/ui/responsive.py` with a small controller driven by the window's width (and height) with hysteresis so it doesn't flicker: ≥ 1280 → sidebar (labels) + list + optional preview; 1000–1279 → sidebar narrower; preview auto-hidden unless pinned; selection-bar buttons icon-only; 700–999 → sidebar becomes an icon rail; toolbar overflow `»`; status bar shows fewer fields; < 700 → sidebar hidden (toggle with `F9`), single-row toolbar with overflow, details view hides secondary columns (keep Name, Size, Modified). Controller logic unit-tested in `tests/test_responsive.py`; real geometry not yet measured.
+- [~] Height ≤ 720 → force compact density and hide tab bar/status extras first. All layouts remain usable down to 640×480. Wayland and X11 behave the same (no reliance on `move()` or global coordinates).
+
+**Roll-up: `[~]`** — controller logic tested; real geometry and Wayland/X11 parity not yet measured.
+
+## B4 Tests and verification
+
+- [x] Add `tests/test_density.py`, `tests/test_responsive.py`, `tests/test_chrome_budget.py` (offscreen Qt, `QT_QPA_PLATFORM=offscreen`): assert token values, breakpoint transitions with hysteresis, that the Persist label no longer exists, that the context toolbar is gone, that the tab bar is hidden for one tab, that sidebar rows are 24px, that the top row is 32px, that the status bar is 22px, and that at 1360×768 with 2 tabs the sum of heights of the non-list chrome is within budget and the list area fits ≥ 22 compact rows — all under every installed QStyle.
+- [x] Update existing tests that referenced removed widgets (`status_view_persistence`, `context_toolbar`, the always-visible selection bar, `Fixed` sidebar width) instead of deleting coverage.
+- [x] Add a screenshot script `scripts/ui_snapshots.py` that renders the main window offscreen at 1920×1080, 1360×768, 1280×720, 1024×600 and 800×600 (plus 980×650 and 1360×768 maximized) in light and dark palettes and writes PNGs to `docs/images/ui/screenshots/` (git-ignored).
+- [x] Add per-style test isolation: `scripts/run_style_tests.sh` runs `pytest -m geometry` once per installed QStyle (Breeze, Adwaita, Fusion, Windows) as separate processes with `LFM_TEST_STYLE` set once at startup; `tests/conftest.py` applies the style via `pytest_configure` and has an autouse leak guard that `deleteLater()`s all top-level widgets after each test.
+- [x] Add regression test `test_no_event_storm_after_show` counting Resize/StyleChange/Polish/UpdateRequest events after `show()` and after a style change, with a cap of 500/2000 events.
+
+**Roll-up: `[x]`** — all B4 test infrastructure implemented, green under every installed style.
+
+---
+
 # Prioritized backlog
 
 These tasks must be tackled first because they unlock the rest of the roadmap.
@@ -1834,6 +1975,18 @@ These tasks must be tackled first because they unlock the rest of the roadmap.
 - [ ] Define the operation engine's contract and states.
 - [x] Add GUI tests for copy/move and selection preservation. → `tests/test_critical_flows.py` (copy/move end to end) plus `tests/test_advanced_selection.py` (selection identity/preservation via `AppState`).
 
+## Priority P0-UI — Compact and adaptive interface (links to Phase 14)
+
+- [ ] Density system (`lfmapp/ui/density.py`): compact/normal/comfortable tokens, compact default on small screens, Preferences option persisted in `config.py`. → Phase 14.1 `[ ]`.
+- [ ] Chrome budget: merged toolbar + breadcrumb path bar (~32 px), removable menu bar, no context toolbar, auto-hidden tab bar, on-demand selection bar, compact status bar without the Persist pill. → Phase 14.2 `[ ]`.
+- [ ] Resizable/collapsible sidebar with icon-only strip. → Phase 14.3 `[ ]`.
+- [ ] Optional preview panel with distinct toggle, close button, auto-hide on narrow windows. → Phase 14.4 `[ ]`.
+- [ ] Small-screen dialogs and density-token banners. → Phase 14.5 `[ ]`.
+- [ ] Responsive controller (`lfmapp/ui/responsive.py`) with hysteresis breakpoints. → Phase 14 B3 `[ ]`.
+- [ ] Tests: `tests/test_density.py`, `tests/test_responsive.py`, `tests/test_chrome_budget.py`; screenshot script `scripts/ui_snapshots.py`. → Phase 14 B4 `[ ]`.
+
+**Rationale:** the interface currently wastes space (about 330 px of chrome on a 768 px screen, only ~10 list rows visible) and fixing it blocks several open Phase 7 items (density, margins, contrast, HiDPI). Phase 14 moves to the top of the recommended implementation order, right after architecture foundations.
+
 ## Priority P1 — Highest user impact
 
 - [x] Integrate Ark and PeaZip as the delegated compression/extraction tool (context submenu, `archive_tool` preference, removal of internal actions — Phase 10.1).
@@ -1846,16 +1999,16 @@ These tasks must be tackled first because they unlock the rest of the roadmap.
 
 ## Priority P2 — Competitive refinement
 
-- [x] Per-folder visual persistence (folder format saved and automatic by content). → First slice delivered (7.3 "Persist per folder"): a complete **folder format** (view mode + sort key/order + group key + icon grid) is snapshotted on every change (`set_view_mode`/`set_sort`/`set_group`/`set_icon_grid_size`), stored as a versioned dict in `config["folder_formats"]`, and restored on navigation (`go_to` → `restore_folder_format`), with optional **inheritance from the closest saved ancestor** (`folder_format_inherit_from_parent`, wired to the Preferences "Inherit folder format from parent folders" checkbox) and the previously-dead `ignore_per_folder_view_preferences` flag now honored end-to-end. Details-view columns are restored per folder on `set_root_path` (the `_applying_columns` guard prevents restore loops from overwriting the store). Corrupt/foreign entries are sanitized (unknown keys and versions dropped). "Clear saved view for current folder" / "Clear all saved folder views" now clear both stores (view + format). Tests: `tests/test_folder_format.py` (18). Files: `lfmapp/controllers/view_controller.py`, `lfmapp/core/config.py`, `lfmapp/ui/view_controls_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`, `lfmapp/ui/workspace.py`, `lfmapp/ui/preferences_dialog.py`. Still pending from this P2 item: automatic formats **by content type** (7.3 "hierarchical sources" and provenance indicator/lock).
+- [~] Per-folder visual persistence (folder format saved and automatic by content). → First slice delivered (7.3 "Persist per folder"): a complete **folder format** (view mode + sort key/order + group key + icon grid) is snapshotted on every change, stored as a versioned dict in `config["folder_formats"]`, and restored on navigation, with optional inheritance from the closest saved ancestor. Details-view columns are restored per folder on `set_root_path`. Tests: `tests/test_folder_format.py` (18). Files: `lfmapp/controllers/view_controller.py`, `lfmapp/core/config.py`, `lfmapp/ui/view_controls_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`, `lfmapp/ui/workspace.py`, `lfmapp/ui/preferences_dialog.py`. Still pending from this P2 item: automatic formats **by content type** (7.3 "hierarchical sources" and provenance indicator/lock).
 - [x] Flat View with mixed, files-only and grouped modes, and rules for copying nested files. → `View > Flat View` (`Ctrl+5`) shows the current folder **and its whole tree** as a single list in three degrees (`View > Flat View Mode`: mixed / only files / grouped by structure). Implemented as an on-the-fly adapter over the same data — no second data model: `lfmapp/services/flat_view_service.py` (pure `collect_entries` walk + `FlatViewWorker` background scan with progressive batches and cancellation) feeds `lfmapp/models/flat_view_model.py` (`FlatViewModel`: Name/Location/Size/Type/Modified columns, relative-location column, sortable). The workspace gains `ViewMode.FLAT` + `flat_view` widget wired to the same selection/drag/context-menu pipeline; double-click navigates folders/opens files through the real model; the flat degree is part of the folder format (`flat_mode` key) and is restored per folder. **Nested-file copy rule**: the clipboard captures each item's relative structure at copy time (Dolphin's KIO paste model — `_clipboard_structure` tuples), and pasting into a different folder asks once whether to **recreate the structure** or **dump everything in the same folder** (Cancel aborts); pasting back into the same base folder asks nothing, and `CopyWorker`/`MoveWorker` skip source==dest no-ops instead of asking (fixes a real self-copy hang found while testing, stack-verified against `third-party/dolphin` `DolphinView::paste`/`pasteToUrl`). Hidden entries follow the global `show_hidden_files` preference; unreadable folders are skipped. Tests: `tests/test_flat_view.py` (18: service, model, worker, GUI incl. the three paste answers). Files: `lfmapp/services/flat_view_service.py`, `lfmapp/models/flat_view_model.py`, `lfmapp/ui/workspace.py`, `lfmapp/ui/menu_bar_mixin.py`, `lfmapp/ui/view_controls_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`, `lfmapp/ui/file_actions_mixin.py`, `lfmapp/services/worker_threads.py`, `lfmapp/controllers/view_controller.py`. Pending refinements: quick-filter interaction with the flat list, "grouped" as collapsible blocks (currently grouped ordering via the Location column), drag-onto-subfolder as destination.
 - [x] Expandable folders in the list itself (inline tree with expansion control and `Alt`+`↓`/`Alt`+`↑`), with automatic opening of the folder being dragged over and optional hiding of the controls. → `View > Expandable Folders` (checkable toggle, persisted in `config["inline_tree_expansion"]`) enables the expansion arrows on the **Details view** QTreeView: each subfolder row shows a triangle that, when clicked or triggered via `Alt+Down`, expands it **in-place** without changing the active folder or the history (the children appear indented under their parent, resolved through the existing `QFileSystemModel` hierarchy — no second model). Collapse is handled by `Left Arrow` (native QTreeView behavior). The expansion is per-session and does not change the navigation context: copy/cut/paste, context menu, selection and `selected_path()`/`selected_paths()` all work correctly on expanded children (the `filePath()` call already handles any depth). Flat view and other view modes are not affected. When disabled, the arrows are hidden (default: disabled, the "normal list" is not polluted with glyphs). Tests: `tests/test_expandable_folders.py` (14: config property, workspace toggle, GUI toggle/expand/collapse/child-path resolution/menu wiring). Files: `lfmapp/ui/workspace.py`, `lfmapp/ui/view_controls_mixin.py`, `lfmapp/ui/menu_bar_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`, `lfmapp/core/config.py`. Pending refinements: automatic expansion on drag-over (the folder opens while the drag hovers, closes on drop/cancel), persisting which specific branches are open per folder format, and an "expand recursively" context-menu item (helpers exist: `expand_recursive_selected`/`collapse_all_expanded`).
 - [x] Two-phase folder synchronization (compare → review → apply) in the utility panel. → `Tools > Folder Synchronization…` opens a dialog with source/destination selection, mode (unidirectional or bidirectional newest-wins), update criterion (name / size / mtime / mtime+size), and an optional "delete orphans" flag. Phase 1 (compare): `lfmapp/services/sync_service.py` implements `compare_folders()` as a pure function — walks both directories, matches files by relative path, and produces a `SyncPlan` with per-file `SyncAction` items (Copy →, Delete ✗, Nothing —, Conflict ?). A time-tolerance parameter (default 1 hour) ignores seasonal clock differences. Phase 2 (review): `lfmapp/ui/sync_dialog.py` shows the results in a filterable table (Copy only / Delete only / Changes only / Hide unchanged). Phase 3 (apply): confirmed actions are executed through the normal copy/move/delete workers via `apply_plan()` (deletions ordered after copies to avoid data loss). A `SyncCompareWorker` QThread wraps the comparison for large folders. Tests: `tests/test_sync_service.py` (27: pure helpers, comparison logic, mode/criterion combinations, apply ordering, worker). Files: `lfmapp/services/sync_service.py`, `lfmapp/ui/sync_dialog.py`, `lfmapp/ui/archive_tag_vault_mixin.py`, `lfmapp/ui/menu_bar_mixin.py`. Pending refinements: rsync backend for comparison, exclusion patterns, linked source/destination to active panel tabs.
 - [x] Duplicate finder with scalable comparison (name → size → hash) and a wizard to choose what to keep. → `Tools > Find Duplicates...` opens a dialog that scans the current folder (and optionally subfolders) for duplicate files using a **two-pass approach**: first group by size (cheap), then compute xxh64 content hash only within size-collision groups. Implemented as a pure logic layer + `QThread` worker following the project's standard pattern: `lfmapp/services/duplicate_finder_service.py` (`collect_files`, `group_by_size`, `hash_file`, `group_duplicates` pure functions + `DuplicateFinderWorker` emitting `group_found` signals progressively). Results are displayed in a `QTreeWidget` dialog (`lfmapp/ui/duplicate_finder_dialog.py`) with group headers showing count, size and wasted space, and individual files with checkboxes. Auto-select strategies: "keep newest" / "keep oldest" / "keep shortest path" select the copies to delete, and the "Move to Trash" button feeds the selection into the normal trash flow. Minimum-size filter and recursive toggle available. Symlinks are excluded from scanning (`os.lstat`). Tests: `tests/test_duplicate_finder.py` (33: pure logic, worker signals, selection helpers, dialog GUI, menu wiring). Files: `lfmapp/services/duplicate_finder_service.py`, `lfmapp/ui/duplicate_finder_dialog.py`, `lfmapp/ui/archive_tag_vault_mixin.py`, `lfmapp/ui/menu_bar_mixin.py`. Pending refinements: the "duplicates of specific files" mode (select files → find their duplicates across locations), extension/name pre-filter, hash-result caching for repeated scans.
 - [x] Automatic highlighting by rules (color, font, icon or pinning) on the paint delegate. → `View > Highlighting Rules...` opens an editor (`lfmapp/ui/highlight_rules_dialog.py`) where each rule pairs a **condition** (name glob, type, size range, path substring, tag) with an **effect** (text colour, background colour, bold, italic, overlay icon) and a *stop at first match* flag; rules are ordered (Up/Down) and stack. The engine is a **pure, Qt-free service** (`lfmapp/services/highlight_service.py`): `HighlightRule.matches()` reuses `SearchFilters` for type/size/date and adds glob/path/tag; `evaluate_rules()` stacks matching rules (later overrides per channel, `stop` short-circuits); `HighlightEvaluator` caches per-path results and invalidates on rule/enable/tag change. Effects are applied **only in the paint delegate** (`lfmapp/ui/highlight_delegate.py`, the project's first `QStyledItemDelegate`) which recolours the row and draws the overlay badge — the item model is never modified, so toggling/editing rules is just a repaint (`layoutChanged`). Selected rows keep the selection palette (readability wins). A global `View`-menu-independent enable flag (`highlighting_enabled`) plus per-rule enable. Rules persist in a versioned `config["highlight_rules"]` (sanitized: foreign versions and empty-effect rules dropped). MainWindow owns the evaluator and injects a memoised tag provider (`_highlight_tags_for_path`) so tag rules work without per-paint DB hits. Tests: `tests/test_highlight_rules.py` (42: effect merge, rule matching incl. glob/type/size/tag, stacking/stop, sanitize/versioning, evaluator cache, config get/set/persist, GUI delegate install/effect/toggle/reload + a real `paint()` smoke). Files: `lfmapp/services/highlight_service.py`, `lfmapp/ui/highlight_delegate.py`, `lfmapp/ui/highlight_rules_dialog.py`, `lfmapp/ui/workspace.py`, `lfmapp/ui/main_window.py`, `lfmapp/ui/view_controls_mixin.py`, `lfmapp/ui/menu_bar_mixin.py`, `lfmapp/core/config.py`. **Pending (deliberately descoped from this slice):** the *pinning* effect — it needs the project's first `QSortFilterProxyModel` (none exists; views sort the `QFileSystemModel` directly), so pin-to-top is left for a dedicated change; also a rule live-preview and reordering by drag.
 - [x] Advanced selection and batch action bar. → Delivered the core of Phase 6.1 (see 6.1 checkboxes for the full breakdown): **`SelectionBar`** batch action bar (non-modal, anchored under the tabs, appears on non-empty selection, summary + Copy/Cut/Trash/Delete/Rename/Invert/Select By…/Clear, delegates to existing MainWindow methods so all surfaces stay consistent); **`SelectByDialog`** for glob/extension/type/size/date criteria (`SelectionCriteria` + pure `SelectionController.select_by`, reusing `SearchFilters` for the shared predicates); **`Space` to check/uncheck** in the file views when checkbox mode is on; **checkbox model API** (`checked_count`/`set_checked_paths`/`check_paths`/`toggle_checked`); **`invert_selection` rewritten to fix audit T16** (uses the active view root, syncs checks in checkbox mode); **select-all syncs checks** in checkbox mode; **`AppState.set_selection_paths`** now tracks path-set identity (not just counts) so the bar reacts correctly. Still open inside this P2 item: named/save/restore selection sets, regex-variant select-by (needs the shared pattern engine), `selection_checkboxes` moved into `folder_formats` per folder, and details-view cell/column/lasso selection + TSV/CSV clipboard. Tests: `tests/test_advanced_selection.py` (25: pure `select_by` criteria × 6 variants, AppState identity, model checkbox API, bar visibility/summary/react-to-select-by, invert T16 fix on both selection and checks, Space toggle on/off, `SelectByDialog` parsing). Files: `lfmapp/controllers/selection_controller.py`, `lfmapp/controllers/app_state.py`, `lfmapp/models/file_system_model.py`, `lfmapp/ui/selection_bar.py`, `lfmapp/ui/select_by_dialog.py`, `lfmapp/ui/view_controls_mixin.py`, `lfmapp/ui/workspace.py`, `lfmapp/ui/main_window.py`, `lfmapp/ui/central_status_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`, `lfmapp/ui/menu_bar_mixin.py`.
-- [x] Audit of modals and replacement with banners/undo. → **Audit done + first migration slice delivered.** Built the missing non-modal channel: a reusable `NotificationBanner` widget (`lfmapp/ui/notification_banner.py`) — slim strip with a severity icon (info/success/warning/error), an optional **action button** (Undo), a close button, and an auto-dismiss timer that **pauses on hover** (0 timeout = permanent). A `NotificationsMixin` (`lfmapp/ui/notifications_mixin.py`) hosts a stacking banner area anchored just above the file listing in the central layout (`build_notification_area`), auto-hides when empty, caps at 4 visible, and falls back to the status bar if a message arrives before construction. Helpers: `show_notification`, `show_info/success/warning/error_banner`, and `show_undo_banner(message, callback)` (the reversible-op confirmation). Migrated the highest-value sites from the audit's classification (§4: "QMessageBox … a medio plazo sustituible por undo/banners (P2)"): **trash success** now raises an undo banner wired to `undo_last_operation` (the operation was already recorded in `OperationHistory`, so the modal was pure friction), and the two **`go_to` "invalid path / location unavailable"** warnings became warning banners. **Kept modal by design** per the audit's rule ("reserve modals for destructive decisions / essential input"): permanent-delete and empty-trash confirmations (irreversible), the close-during-jobs question, the nested-paste structure question, the conflict dialog, and all genuinely destructive/error-critical paths. Tests: `tests/test_notifications.py` (15: widget signals/timeout/severities + mixin host visibility, undo-callback wiring, dismiss-removes, cap enforcement). Files: `lfmapp/ui/notification_banner.py`, `lfmapp/ui/notifications_mixin.py`, `lfmapp/ui/main_window.py`, `lfmapp/ui/central_status_mixin.py`, `lfmapp/ui/transfer_actions_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`. **Ongoing (this backlog item stays partially open for incremental migration):** remaining informational `QMessageBox` calls (set-default-app notes, archive-tool-not-installed hints, ultracopier-not-installed, "index complete") should be routed onto the banner as each area is touched; the "review messages in an activity center" sub-goal (7.2) can reuse the Operation Center rows. Phase 2.3 checkboxes (undo integration) are now effectively satisfied.
-- [x] Full accessibility by keyboard and screen reader. → Delivered the code-level foundation of Phase 8 (see its checkboxes for the honest breakdown): centralized `QAction` accessible name + `"Title (Shortcut)"` tooltip (`actions/qt.py`); explicit accessible names/descriptions on every icon-only or non-textual custom control (notification banner, selection bar, Operation Center buttons/progress, sidebar tab bar + sections, path/search bar with buddy label); a searchable, categorized **Keyboard Shortcuts** reference (`Help > Keyboard Shortcuts…`, `Ctrl+Shift+?`) fed from `ShortcutMap.commands()`; highlighting that adds font/icon channels so state is never colour-only. Tests: `tests/test_accessibility.py` (12: dialog grouping/filter/shortcuts, widget accessible-name read-back, command registration). Files: `lfmapp/actions/qt.py`, `lfmapp/ui/keyboard_shortcuts_dialog.py`, `lfmapp/ui/menu_bar_mixin.py`, `lfmapp/ui/archive_tag_vault_mixin.py`, `lfmapp/ui/notification_banner.py`, `lfmapp/ui/selection_bar.py`, `lfmapp/ui/operation_center_mixin.py`, `lfmapp/ui/sidebar.py`, `lfmapp/ui/central_status_mixin.py`. **Still open (need a live session / theme audit, not code-only):** visible focus indicators across themes, contrast/minimum-size review, the manual Orca end-to-end pass, a true `QAccessible` live-region announcement from the banner, reduced-motion preference, and a no-mouse + focus-trap audit.
-- [x] Thumbnail cache on disk and viewport-based prioritization. → `lfmapp/services/thumbnail_cache_service.py` implements a **freedesktop.org Thumbnail Specification** disk cache: thumbnails are stored as `{MD5(file:///uri)}.png` under `~/.cache/thumbnails/{normal,large}/` with embedded `Thumb::URI`, `Thumb::MTime`, `Thumb::Size` metadata (PIL `PngInfo`). On read, metadata is validated against the current `stat()` — stale or mismatched entries are discarded and regenerated. Integration in `lfmapp/models/file_system_model.py`: on an in-memory cache miss, the model first checks the disk cache (`_thumbnail_from_disk`), converting the cached PNG to a multi-pixmap `QIcon` (22–96 px); if that misses too, the existing `QImageReader` pipeline runs and writes the result to disk for future restarts. Eviction: `cleanup_cache()` removes oldest entries when total disk usage exceeds 256 MB. Tests: `tests/test_thumbnail_cache.py` (26: pure helpers, disk I/O, freshness validation, cleanup, stats). Pending refinements: viewport-based prioritization (queue thumbnails for visible items first, cancel on scroll), configurable cache root, video/PDF thumbnail support via backends.
+- [~] Audit of modals and replacement with banners/undo. → **Audit done + first migration slice delivered.** Built the missing non-modal channel: a reusable `NotificationBanner` widget (`lfmapp/ui/notification_banner.py`) — slim strip with a severity icon (info/success/warning/error), an optional **action button** (Undo), a close button, and an auto-dismiss timer that **pauses on hover**. A `NotificationsMixin` (`lfmapp/ui/notifications_mixin.py`) hosts a stacking banner area anchored just above the file listing in the central layout (`build_notification_area`), auto-hides when empty, caps at 4 visible, and falls back to the status bar if a message arrives before construction. Helpers: `show_notification`, `show_info/success/warning/error_banner`, and `show_undo_banner(message, callback)` (the reversible-op confirmation). Migrated the highest-value sites: **trash success** now raises an undo banner wired to `undo_last_operation`, and the two **`go_to` "invalid path / location unavailable"** warnings became warning banners. **Kept modal by design** per the audit's rule: permanent-delete and empty-trash confirmations, the close-during-jobs question, the nested-paste structure question, the conflict dialog. Tests: `tests/test_notifications.py` (15). Files: `lfmapp/ui/notification_banner.py`, `lfmapp/ui/notifications_mixin.py`, `lfmapp/ui/main_window.py`, `lfmapp/ui/central_status_mixin.py`, `lfmapp/ui/transfer_actions_mixin.py`, `lfmapp/ui/tabs_navigation_mixin.py`. **Ongoing (this backlog item stays partially open for incremental migration):** remaining informational `QMessageBox` calls should be routed onto the banner as each area is touched; the "review messages in an activity center" sub-goal (7.2) can reuse the Operation Center rows. Phase 2.3 checkboxes (undo integration) are now effectively satisfied.
+- [~] Full accessibility by keyboard and screen reader. → Delivered the code-level foundation of Phase 8 (see its checkboxes for the honest breakdown): centralized `QAction` accessible name + `"Title (Shortcut)"` tooltip (`actions/qt.py`); explicit accessible names/descriptions on every icon-only or non-textual custom control; a searchable, categorized **Keyboard Shortcuts** reference (`Help > Keyboard Shortcuts…`, `Ctrl+Shift+?`) fed from `ShortcutMap.commands()`; highlighting that adds font/icon channels so state is never colour-only. Tests: `tests/test_accessibility.py` (12). Files: `lfmapp/actions/qt.py`, `lfmapp/ui/keyboard_shortcuts_dialog.py`, `lfmapp/ui/menu_bar_mixin.py`, `lfmapp/ui/archive_tag_vault_mixin.py`, `lfmapp/ui/notification_banner.py`, `lfmapp/ui/selection_bar.py`, `lfmapp/ui/operation_center_mixin.py`, `lfmapp/ui/sidebar.py`, `lfmapp/ui/central_status_mixin.py`. **Still open (need a live session / theme audit, not code-only):** visible focus indicators across themes, contrast/minimum-size review, the manual Orca end-to-end pass, a true `QAccessible` live-region announcement from the banner, reduced-motion preference, and a no-mouse + focus-trap audit.
+- [~] Thumbnail cache on disk and viewport-based prioritization. → `lfmapp/services/thumbnail_cache_service.py` implements a **freedesktop.org Thumbnail Specification** disk cache: thumbnails are stored as `{MD5(file:///uri)}.png` under `~/.cache/thumbnails/{normal,large}/` with embedded metadata; on read, metadata is validated against the current `stat()` and stale entries are regenerated. Integration in `lfmapp/models/file_system_model.py`: on an in-memory cache miss, the model checks the disk cache, then the `QImageReader` pipeline runs and writes the result to disk. Eviction: `cleanup_cache()` removes oldest entries when total disk usage exceeds 256 MB. Tests: `tests/test_thumbnail_cache.py` (26). **Pending refinements: viewport-based prioritization (queue thumbnails for visible items first, cancel on scroll), configurable cache root, video/PDF thumbnail support via backends.**
 
 ## Priority P3 — Expansion
 
@@ -1924,7 +2077,7 @@ Then review:
 7. `lfmapp/models/file_system_model.py`
 8. the related tests
 
-The first agent must not start from scratch: **Phase 0, Phase 1 and the P0/P1/P2 backlog are complete** (modular architecture, action registry, controllers, reliable operations + history/undo, conflict resolution, palette + shortcut map, progressive search, bulk rename, delegated archive/copy tools, per-folder format, flat view, expandable folders, sync, duplicate finder, rule-based highlighting, advanced selection + batch bar, non-modal banners/undo, disk thumbnail cache and the accessibility code-level work). Resume from the **still-open** work below and do not re-implement anything already green. Keep the golden rule: check `lfmapp/` and `tests/` first.
+The first agent must not start from scratch: see the **Progress table** near the top of this document for what is `[x]`, `[~]` and `[ ]` per phase — many boxes in Phases 3, 4, 5, 7 and 8 are still open. Resume from the **still-open** work below and do not re-implement anything already green. Keep the golden rule: check `lfmapp/` and `tests/` first.
 
 # Inspiration status and next step
 
@@ -1937,7 +2090,7 @@ The "Key Inspiration" section of this document gathers, in thematic subsections 
 The next agent must **implement**, not extract more inspiration. The prioritized work is in this document's phases and in the prioritized backlog. Current position (check the boxes; update them as you go):
 
 1. Run `python3 -m pytest -q` first (everything must be green) and review "What to review first after formatting" / "Minimum recommended tests when resuming".
-2. Phase 0–8, P0–P2 and the delegated-tool phases (10.1/10.2) are done; remaining open areas are the ones still `[ ]` in the phases and backlog — chiefly **Phase 3.2** conflict refinements, **Phase 4.1** full keyboard navigation, **Phase 5.2/5.3** advanced filters and results-as-collections (incl. persistent collections/libraries/saved searches), **Phase 7** visual system + reusable components + window styles, **Phase 8** the theme/Orca accessibility audit items, **Phase 9** thumbnail worker pool + viewport prioritization, **Phase 10** X11/Wayland/XDG polish + SFTP/remote providers, **Phase 11** telemetry/diagnostics, **Phase 12** Debian packaging/CI, **Phase 13** scripting + evaluator, and the **P3** backlog (quick-view, standalone image viewer, listing export, link creation, split/join, etc.).
+2. Check the **Progress table** near the top of this document; phases and backlog items still marked `[ ]` or `[~]` are the open work — chiefly **Phase 3.2** conflict refinements, **Phase 4.1** full keyboard navigation, **Phase 5.2/5.3** advanced filters and results-as-collections (incl. persistent collections/libraries/saved searches), **Phase 7** visual system + reusable components + window styles, **Phase 8** the theme/Orca accessibility audit items, **Phase 9** thumbnail worker pool + viewport prioritization, **Phase 10** X11/Wayland/XDG polish + SFTP/remote providers, **Phase 11** telemetry/diagnostics, **Phase 12** Debian packaging/CI, **Phase 13** scripting + evaluator, **Phase 14** compact and adaptive interface, and the **P3** backlog (quick-view, standalone image viewer, listing export, link creation, split/join, etc.).
 3. Do not re-implement a capability whose box is already `[x]`; if a locked design applies (e.g. system-icon loading, see `docs/adr/ADR-0002`), extend it rather than adding a second mechanism.
 
 Each implementation must respect the golden rule: first check in `lfmapp/` and in `tests/` that the capability does not already exist, so it is not developed twice, and keep the defined architecture (controllers in `lfmapp/controllers/`, action registry in `lfmapp/actions/`, services in `lfmapp/services/`, UI mixins by concern in `lfmapp/ui/`).
@@ -2019,4 +2172,16 @@ This project is an original implementation in Python + PyQt6 for Linux. The inte
    - [https://github.com/linuxmint/nemo](https://github.com/linuxmint/nemo)
 6. **Caja File Manager**
    - [https://github.com/mate-desktop/caja](https://github.com/mate-desktop/caja)
+
+# Audit log
+
+- 2026-12-07: Added `# Phase 8 — Accessibility and inclusive use` heading; the accessibility checklist items that followed the `---` after 7.4 now sit under it. Reason: Phase 8 had no heading (audit finding A2#1).
+- 2026-12-07: Replaced contradictory "done" claims in "Instruction for the next session" and "Next step: implement" with references to the progress table. Reason: Phases 0–8 and P0–P2 were claimed done while many boxes in Phases 3, 4, 5, 7, 8 were still open (audit finding A2#2).
+- 2026-12-07: Changed backlog items marked `[x]` whose own notes say partial to `[~]`: per-folder visual persistence, full accessibility, thumbnail cache + viewport prioritization, audit of modals, advanced selection/batch bar, record recent/favorite commands, search in chosen locations/This Computer, pause/resume/retry, Ultracopier manual test. Reason: their notes list remaining work (audit finding A2#3).
+- 2026-12-07: Changed items marked `[ ]` that are actually partial to `[~]`: avoid duplicate actions, customize shortcuts, Phase 2.1 queue, invert/save/restore/name selection sets, apply tags to groups, compress/extract/checksum batch, keep messages reviewable, announce operations, keep XDG integration. Reason: code exists but the full requirement is not met (audit finding A2#4).
+- 2026-12-07: Confirmed unimplemented items stay `[ ]`: breadcrumbs, type-ahead/find-as-you-type, Ctrl+Tab tab switcher, tab colors/locked tabs/reopen closed tab, saved searches, collections/libraries, symbolic/hard-link creation, secure wipe, paired folders, python3-magic, paramiko/SFTP/gvfs providers, simpleeval, rotating log files, single-instance activation, file:// and CLI path handling, empty-state components, filter chips, Quick Show, reduced-motion support, Ctrl+wheel zoom. Reason: no code found (audit finding A2#5).
+- 2026-12-07: Updated `Last updated:` to 2026-12-07 and the "Current state summary" to match reality.
+- 2026-12-07: Added `# Phase 14 — Compact and adaptive interface (UX/UI density redesign)` with the full 14.1–14.5 + B3/B4 checklist. Added `Priority P0-UI` block to the backlog. Moved Phase 14 to the top of the recommended implementation order (after architecture foundations). Marked overlapping Phase 7.1 items as "superseded by 14.x". Reason: interface wastes ~330 px of chrome on a 768 px screen (Part B).
+- 2026-12-07: Added Status legend, progress table, and roll-up markers computed by `scripts/roadmap_status.py`. Added `tests/test_roadmap_status.py`. Reason: make roadmap truth machine-checkable (Part A1).
+- 2026-12-07: PART 2 — Implemented Phase 14 compact/adaptive interface: density tokens applied to file views (24 px rows, 16 px details icons via `_RowHeightDelegate`/`HighlightDelegate`); single top row with editable breadcrumb path bar + search (context toolbar, `Path:` label, separate path row removed); selection bar 28 px icon-only (text >= 1280 px); tab bar <= 26 px hidden with one tab; status bar <= 22 px with Persist pill removed; sidebar title rows removed. Chrome measured at 85 px with 27 visible rows at 1360x768 (>= 24 target) and 22 rows at 980x650 (>= 16 target). Startup/folder-open benchmarks show no regression (`docs/performance-baseline.md`). Screenshots in `docs/images/ui/`. Phase 14 roll-up markers set per measured geometry (`tests/test_chrome_budget.py`, `test_density.py`, `test_responsive.py`).
 

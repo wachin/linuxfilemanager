@@ -32,8 +32,12 @@ class TabsNavigationMixin:
             ("Shift+Delete", "Shift+Delete", self.delete_selected, "delete_permanently"),
             ("F2", Qt.Key.Key_F2, self.rename_selected, "rename"),
             ("Ctrl+L", "Ctrl+L", self.focus_path_bar, "focus_path"),
+            ("F6", Qt.Key.Key_F6, self.focus_path_bar, "focus_path"),
             ("Ctrl+E", "Ctrl+E", self.focus_search, "focus_search"),
             ("Alt+Down", "Alt+Down", self._expand_or_navigate_down, "expand_down"),
+            ("F9", Qt.Key.Key_F9, self.toggle_sidebar, "toggle_sidebar"),
+            ("Ctrl+M", "Ctrl+M", self._toggle_menu_bar, "toggle_menu_bar"),
+            ("F11", Qt.Key.Key_F11, self.toggle_preview, "toggle_preview"),
         ]
         for _label, seq, slot, command_id in shortcuts:
             sc = QShortcut(QKeySequence(seq), self, slot)
@@ -125,6 +129,7 @@ class TabsNavigationMixin:
         self.tabbar.setCurrentIndex(index)
         if self._active_tab_index != index:
             self.on_tab_changed(index)
+        self._update_tabbar_visibility()
 
     def close_current_tab(self):
         self.close_tab(self.tabbar.currentIndex())
@@ -147,6 +152,12 @@ class TabsNavigationMixin:
         self._active_tab_index = -1
         self.tabbar.setCurrentIndex(next_index)
         self.on_tab_changed(next_index)
+        self._update_tabbar_visibility()
+
+    def _update_tabbar_visibility(self):
+        """Hide the tab bar when there is only one tab (Phase 14.2)."""
+        show = len(self._tabs) > 1
+        self.tabbar.setVisible(show)
 
     def next_tab(self):
         if len(self._tabs) < 2:
@@ -214,7 +225,7 @@ class TabsNavigationMixin:
         # view mode + sort + group + grid as one folder format; the columns
         # are restored by the workspace on set_root_path.
         self.restore_folder_format(path)
-        self.path_edit.setText(str(path))
+        self.breadcrumb.set_path(path)
         self.statusBar().showMessage(str(path), 5000)
         if record_history:
             self.add_history(path)
@@ -228,6 +239,9 @@ class TabsNavigationMixin:
         self.update_trash_count()
         self.apply_title_preferences()
         self._sync_active_tab_state()
+        # Update sidebar operation toolbar buttons for new selection state
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_operations_toolbar()
 
     def apply_workspace_preferences(self):
         self.workspace.apply_preferences()
@@ -267,11 +281,11 @@ class TabsNavigationMixin:
             self.update_navigation_actions()
 
     def on_go_to_path(self):
-        self.go_to(Path(self.path_edit.text()).expanduser())
+        self.go_to(self.breadcrumb.current_path())
 
     def focus_path_bar(self):
-        self.path_edit.setFocus()
-        self.path_edit.selectAll()
+        self.breadcrumb.enter_edit_mode()
+        self.breadcrumb.setFocus()
 
     def focus_search(self):
         self.search_edit.setFocus()
@@ -337,14 +351,16 @@ class TabsNavigationMixin:
             self.preview.clear()
         self.app_state.set_selection_paths(self.workspace.selected_paths())
         self.update_quick_access_action()
-        self.update_contextual_toolbar()
         self.update_statusbar()
-        self.update_selection_bar()
         self.refresh_registry_enablement()
+        # Update sidebar operation toolbar buttons
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_operations_toolbar()
 
     def on_model_data_changed(self, *_):
         self.update_statusbar()
-        self.update_selection_bar()
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_operations_toolbar()
 
     def on_file_renamed(self, directory, old_name, new_name):
         """Record inline renames performed through QFileSystemModel."""

@@ -11,13 +11,15 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.main_window import MainWindow
+from tests.helpers import close_main_window, _operations_idle
 
 _APP = None
 
@@ -54,10 +56,12 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self.root = root
         self.window = MainWindow()
 
+    def _operations_idle(self) -> bool:
+        return _operations_idle(self.window)
+
     def tearDown(self):
-        if self.window is not None:
-            self.window.close()
-            self.window = None
+        close_main_window(self.window)
+        self.window = None
         config_module.CONFIG_DIR = self._old_dir
         config_module.CONFIG_FILE = self._old_file
         self._tmp.cleanup()
@@ -142,7 +146,8 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self.window.copy_selected()
         self._go(dest_folder)
         self.window.paste_from_clipboard()
-        self._wait_created(dest_folder / source.name)
+        self._wait_created(dest_folder / source.name / "readme.md")
+        self._pump_until(self._operations_idle, timeout=15.0)
         self.assertTrue((dest_folder / source.name / "readme.md").exists())
 
     def test_cut_paste_moves_not_copies(self):
@@ -154,12 +159,14 @@ class CriticalFlowGuiTests(unittest.TestCase):
         self._go(dest_folder)
         self.window.paste_from_clipboard()
         self._wait_created(dest_folder / source.name)
+        # A move is copy-then-delete: the destination appears before the
+        # source is removed, so wait for the whole operation to finish.
+        self._pump_until(self._operations_idle, timeout=15.0)
+        self._wait_removed(source)
         self.assertTrue((dest_folder / source.name).exists())
         self.assertFalse(source.exists(), "cut+paste must move, not copy")
 
     def test_rename_flow_via_ui(self):
-        from unittest.mock import patch
-
         source = self.root / "data.bin"
         self._go(self.root)
         self._select(source)

@@ -213,7 +213,6 @@ class ViewControlsMixin:
 
     def toggle_folder_view_persistence(self, checked: bool):
         self.view_controller.set_enabled(bool(checked))
-        self.update_view_persistence_indicator()
         state = self.tr("enabled") if checked else self.tr("disabled")
         self.statusBar().showMessage(
             self.tr("Folder view persistence {state}").format(state=state),
@@ -221,17 +220,13 @@ class ViewControlsMixin:
         )
 
     def update_view_persistence_indicator(self):
-        if self.view_controller.enabled:
-            self.status_view_persistence.setText(self.tr("Persist: On"))
-            self.status_view_persistence.setStyleSheet(
-                "background: #3a9d23; color: white; border-radius: 6px; padding: 2px 8px;"
-            )
-        else:
-            self.status_view_persistence.setText(self.tr("Persist: Off"))
-            self.status_view_persistence.setStyleSheet(
-                "background: #d85a5a; color: white; border-radius: 6px; padding: 2px 8px;"
-            )
-        self.status_view_persistence.setToolTip(self.tr("Remember folder view settings across navigation"))
+        """Folder view persistence indicator.
+
+        The "Persist: On/Off" status-bar pill was removed (Phase 14.2). The
+        feature itself stays reachable from View > Remember folder view and
+        Preferences; this is now a no-op kept for callers.
+        """
+        return
 
     def clear_current_folder_view(self):
         self.view_controller.clear(self.workspace.current_path())
@@ -383,35 +378,7 @@ class ViewControlsMixin:
         )
         self.update_statusbar()
 
-    # ─── Batch action bar (Phase 6.1) ──────────────────────────
 
-    def build_selection_bar(self, central_layout):
-        """Create the batch action bar (hidden until a selection exists)."""
-        from lfmapp.ui.selection_bar import SelectionBar
-
-        self.selection_bar = SelectionBar(self)
-        central_layout.insertWidget(2, self.selection_bar)
-        self.selection_bar.copy_requested.connect(self.copy_selected)
-        self.selection_bar.cut_requested.connect(self.cut_selected)
-        self.selection_bar.trash_requested.connect(self.trash_selected)
-        self.selection_bar.delete_requested.connect(self.delete_selected)
-        self.selection_bar.rename_requested.connect(self.rename_selected_dialog)
-        self.selection_bar.invert_requested.connect(self.invert_selection)
-        self.selection_bar.select_by_requested.connect(self.select_by_dialog)
-        self.selection_bar.clear_requested.connect(self.deselect_all)
-
-    def update_selection_bar(self):
-        """Refresh the batch bar's summary and visibility from the selection."""
-        bar = getattr(self, "selection_bar", None)
-        if bar is None:
-            return
-        from lfmapp.controllers import SelectionController
-
-        summary = SelectionController.summarize(self.workspace.selected_paths())
-        size_text = ""
-        if summary.file_count:
-            size_text = self._human_size(summary.total_file_size())
-        bar.update_for(summary.file_count, summary.folder_count, size_text)
 
     # ─── Trash Operations ──────────────────────────────────────
 

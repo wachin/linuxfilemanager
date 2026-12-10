@@ -12,9 +12,10 @@ Implements the full main window with:
 - Context menus with archive extraction and tagging
 """
 
+import os
 from pathlib import Path
 
-from PyQt6.QtWidgets import QLineEdit, QMainWindow, QTabBar, QTreeView
+from PyQt6.QtWidgets import QApplication, QLineEdit, QMainWindow, QTabBar, QTreeView
 
 from lfmapp.core.config import Config
 from lfmapp.actions import ActionRegistry
@@ -29,6 +30,7 @@ from lfmapp.services import (
 )
 from lfmapp.services import ArchiveToolService, CopyToolService
 from lfmapp.services.textindex_service import TextIndexService
+from lfmapp.ui.breadcrumb import BreadcrumbPathBar
 from lfmapp.ui.icons import application_icon
 from lfmapp.ui.preview_panel import PreviewPanel
 from lfmapp.ui.context_menu_mixin import ContextMenuMixin
@@ -48,6 +50,8 @@ from lfmapp.ui.tabs_navigation_mixin import TabsNavigationMixin
 from lfmapp.ui.view_controls_mixin import ViewControlsMixin
 from lfmapp.ui.archive_tag_vault_mixin import ArchiveTagVaultMixin
 from lfmapp.ui.notifications_mixin import NotificationsMixin
+from lfmapp.ui.density import density_for_window, tokens_for
+from lfmapp.ui.responsive import ResponsiveController
 
 
 class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, FileActionsMixin, TransferActionsMixin, OperationCenterMixin, HistoryActionsMixin, SearchActionsMixin, MenuBarMixin, ToolbarMixin, CentralWidgetStatusBarMixin, TabsNavigationMixin, ViewControlsMixin, ArchiveTagVaultMixin, QMainWindow):
@@ -88,10 +92,17 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         startup_path = self._startup_path()
 
         # --- UI Components ---
-        self.sidebar = Sidebar(self.bookmark_service.bookmarks)
+        self.sidebar = Sidebar(self.bookmark_service.bookmarks, config=self.config)
         self.sidebar.set_recent_locations(self.config.recent_locations)
         self.sidebar.set_frequent_folders(self.config.frequent_folders())
         self.sidebar.itemActivated.connect(self.on_sidebar_item_activated)
+
+        # Wire up sidebar operation toolbar buttons
+        self.sidebar._ops_cut_btn.clicked.connect(self.cut_selected)
+        self.sidebar._ops_copy_btn.clicked.connect(self.copy_selected)
+        self.sidebar._ops_paste_btn.clicked.connect(self.paste_from_clipboard)
+        self.sidebar._ops_rename_btn.clicked.connect(self.rename_selected)
+        self.sidebar._ops_delete_btn.clicked.connect(self.delete_selected)
 
         self.workspace = Workspace(initial_path=startup_path, config=self.config)
         self.workspace.set_icon_grid_size(self.config.icon_grid_size)
@@ -143,13 +154,18 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText(self.tr("Search current folder..."))
+        self.search_edit.setAccessibleName(self.tr("Search inside this folder"))
         self.search_edit.returnPressed.connect(self.on_search_requested)
 
-        self.path_edit = QLineEdit()
-        self.path_edit.returnPressed.connect(self.on_go_to_path)
+        self.breadcrumb = BreadcrumbPathBar()
+        self.breadcrumb.path_activated.connect(self.go_to)
+        # Apply the saved address-bar style (breadcrumbs / text_field).
+        self.breadcrumb.set_style(self.config.address_bar_style)
 
         self.tabbar = QTabBar()
         self.tabbar.setDocumentMode(True)
+        self.tabbar.setExpanding(False)  # tabs sized to text, not stretched
+        self.tabbar.setMaximumHeight(26)
         self.tabbar.setMovable(False)
         self.tabbar.setTabsClosable(True)
         self.tabbar.currentChanged.connect(self.on_tab_changed)
@@ -167,10 +183,163 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         self.apply_workspace_preferences()
         self.apply_title_preferences()
 
+        # Responsive controller (Phase 14 B3): driven by window size, with
+        # hysteresis so it does not flicker.
+        screen = QApplication.primaryScreen()
+        size = screen.size() if screen is not None else self.size()
+        self.responsive = ResponsiveController(
+            self.size().width(), self.size().height(),
+            size.width(), size.height(),
+        )
+        self._responsive_applied = False
+
+        # Compact density (Phase 14.1): resolve from window/screen size and
+        # apply to the file views so compact rows/icons are actually rendered.
+        density_name = density_for_window(
+            self.size().width(),
+            self.size().height(),
+            size.width(),
+            size.height(),
+        )
+        self.workspace.apply_density(tokens_for(density_name))
+
         self.new_tab(startup_path)
         self._init_core_action_registry()
         self.refresh_registry_enablement()
         self._search_controller = self._build_search_controller()
+
+    # ─── Responsive & window chrome (Phase 14) ───────────────
+
+    def resizeEvent(self, event):
+        """React to window resizes via the responsive controller."""
+        super().resizeEvent(event)
+        r = self.responsive
+        state = r.update(self.size().width(), self.size().height())
+        if state is None:
+            return
+        self._apply_responsive_state(state)
+
+    def showEvent(self, event):
+        """React to window being shown; emit layout diagnostics if requested."""
+        super().showEvent(event)
+        if os.environ.get("LFM_DEBUG_LAYOUT") == "1":
+            QApplication.processEvents()
+            self._dump_layout_diagnostics()
+
+    def _dump_layout_diagnostics(self):
+        """Print real rendered geometry for each chrome element.
+
+        Intended for the user to paste back when reporting theme/size
+        discrepancies.  Also reachable via Help > Copy layout diagnostics.
+        """
+        lines = []
+        lines.append(f"style={QApplication.style().objectName()}")
+        lines.append(f"view_mode={self.workspace.view_mode().value}")
+        lines.append(f"window_size={self.size().width()}x{self.size().height()}")
+        mb = self.menuBar()
+        lines.append(f"menu_bar_height={mb.height()}")
+        from PyQt6.QtWidgets import QToolBar
+        for tb in self.findChildren(QToolBar):
+            lines.append(f"toolbar_height({tb.windowTitle()!r})={tb.height()}")
+        lines.append(f"tab_bar_visible={self.tabbar.isVisible()}")
+        if self.tabbar.isVisible():
+            lines.append(f"tab_bar_height={self.tabbar.height()}")
+        sb = self.sel_copy_action if hasattr(self, "sel_copy_action") else None
+        lines.append(f"selection_actions_visible={sb is not None and sb.isVisible()}")
+        statusbar = self.statusBar()
+        lines.append(f"status_bar_height={statusbar.height()}")
+        sv = self.workspace.sidebar if hasattr(self.workspace, "sidebar") else None
+        # first sidebar row height
+        if hasattr(self, "sidebar") and self.sidebar.quick_list.count() > 0:
+            first = self.sidebar.quick_list.item(0)
+            if first is not None:
+                rect = self.sidebar.quick_list.visualItemRect(first)
+                lines.append(f"sidebar_row_height={rect.height()}")
+        view = self.workspace.details_view
+        model = view.model()
+        idx = model.index(str(self.workspace.current_path()))
+        if idx.isValid() and model.rowCount(idx) > 0:
+            first_idx = model.index(0, 0, idx)
+            rect = view.visualRect(first_idx)
+            lines.append(f"list_row_height={rect.height()}")
+        # totals
+        chrome = mb.height()
+        for tb in self.findChildren(QToolBar):
+            chrome += tb.height()
+        if self.tabbar.isVisible():
+            chrome += self.tabbar.height()
+        chrome += statusbar.height()
+        lines.append(f"total_chrome={chrome}")
+        print("\n=== LFM layout diagnostics ===")
+        for line in lines:
+            print(line)
+        print("==============================\n")
+
+    def copy_layout_diagnostics(self):
+        """Copy layout diagnostics to the clipboard (Help menu action)."""
+        from PyQt6.QtWidgets import QApplication as _QApp
+        _QApp.processEvents()
+        # Build the same text as _dump_layout_diagnostics and set clipboard.
+        lines = []
+        lines.append(f"style={QApplication.style().objectName()}")
+        lines.append(f"view_mode={self.workspace.view_mode().value}")
+        lines.append(f"window_size={self.size().width()}x{self.size().height()}")
+        mb = self.menuBar()
+        lines.append(f"menu_bar_height={mb.height()}")
+        from PyQt6.QtWidgets import QToolBar
+        for tb in self.findChildren(QToolBar):
+            lines.append(f"toolbar_height({tb.windowTitle()!r})={tb.height()}")
+        lines.append(f"tab_bar_visible={self.tabbar.isVisible()}")
+        if self.tabbar.isVisible():
+            lines.append(f"tab_bar_height={self.tabbar.height()}")
+        sb = self.sel_copy_action if hasattr(self, "sel_copy_action") else None
+        lines.append(f"selection_actions_visible={sb is not None and sb.isVisible()}")
+        statusbar = self.statusBar()
+        lines.append(f"status_bar_height={statusbar.height()}")
+        if hasattr(self, "sidebar") and self.sidebar.quick_list.count() > 0:
+            first = self.sidebar.quick_list.item(0)
+            if first is not None:
+                rect = self.sidebar.quick_list.visualItemRect(first)
+                lines.append(f"sidebar_row_height={rect.height()}")
+        view = self.workspace.details_view
+        model = view.model()
+        idx = model.index(str(self.workspace.current_path()))
+        if idx.isValid() and model.rowCount(idx) > 0:
+            first_idx = model.index(0, 0, idx)
+            rect = view.visualRect(first_idx)
+            lines.append(f"list_row_height={rect.height()}")
+        chrome = mb.height()
+        for tb in self.findChildren(QToolBar):
+            chrome += tb.height()
+        if self.tabbar.isVisible():
+            chrome += self.tabbar.height()
+        chrome += statusbar.height()
+        lines.append(f"total_chrome={chrome}")
+        text = "\n".join(lines)
+        cb = QApplication.clipboard()
+        cb.setText(text)
+        self.statusBar().showMessage("Layout diagnostics copied to clipboard", 3000)
+
+    def _apply_responsive_state(self, state):
+        """Apply a responsive state to the visible chrome."""
+        # Sidebar
+        if state.sidebar_icon_only:
+            self.sidebar.setMinimumWidth(48)
+            self.sidebar.setMaximumWidth(64)
+        else:
+            self.sidebar.setMinimumWidth(48)
+            self.sidebar.setMaximumWidth(320)
+        # Preview auto-hide on narrow windows (without overwriting user pref)
+        if state.preview_auto_hidden and not self.config.preview_visible:
+            self.preview.hide()
+        # Force compact density on small heights
+        # (density tokens are consumed by the widgets; placeholder here)
+        self._responsive_applied = True
+
+    def _toggle_menu_bar(self):
+        """Hide/show the menu bar (Ctrl+M)."""
+        menu_bar = self.menuBar()
+        menu_bar.setVisible(not menu_bar.isVisible())
 
     def _build_search_controller(self) -> SearchController:
         """Create the search lifecycle controller wired to real services."""
@@ -436,6 +605,10 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
 
     def apply_preferences(self, preferences: dict):
         self.settings_controller.apply_preferences(preferences)
+        # Apply address-bar style to the breadcrumb path bar.
+        style = preferences.get("address_bar_style")
+        if style and hasattr(self, "breadcrumb"):
+            self.breadcrumb.set_style(style)
 
     def _startup_path(self) -> Path:
         """Return the first folder to show without forcing a second model load."""

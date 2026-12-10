@@ -8,6 +8,10 @@ Right-side panel that shows file previews:
 - Other files: metadata display
 
 Uses PreviewWorker for background loading to avoid UI freezing.
+
+Optional (Phase 14.4): default hidden unless the user enabled it before.
+Resizable (min ~160 px, no max), with a close button in the header that
+never loses the selection.
 """
 
 from pathlib import Path
@@ -16,9 +20,11 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices, QIcon, QPixmap, QImage
 from PyQt6.QtCore import QSize
 from PyQt6.QtWidgets import (
+    QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -28,14 +34,32 @@ from lfmapp.services.preview_worker import PreviewWorker
 
 
 class PreviewPanel(QWidget):
+    """Right-side preview panel.
+
+    Optional (Phase 14.4): default hidden unless the user enabled it before.
+    Resizable (min ~160 px, no max), with a close button in the header that
+    never loses the selection.
+    """
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumWidth(200)
-        self.setMaximumWidth(300)
+        self.setMinimumWidth(160)
+        self.setMaximumWidth(16777215)  # no max
 
+        # Header: title + close button
+        self._header = QWidget(self)
+        header_layout = QHBoxLayout(self._header)
+        header_layout.setContentsMargins(6, 2, 6, 2)
+        header_layout.setSpacing(6)
         self.title = QLabel(self.tr("Preview"))
-        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.title.setStyleSheet("font-weight: bold; margin-bottom: 8px;")
+        self.title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.title.setStyleSheet("font-weight: bold;")
+        header_layout.addWidget(self.title, 1)
+        self.close_button = QPushButton("\u2715", self)
+        self.close_button.setFixedSize(20, 20)
+        self.close_button.setToolTip(self.tr("Close preview panel"))
+        self.close_button.setAccessibleName(self.tr("Close preview panel"))
+        header_layout.addWidget(self.close_button)
 
         self.image_label = QLabel()
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -49,8 +73,8 @@ class PreviewPanel(QWidget):
         self.folder_gallery.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.folder_gallery.setMovement(QListWidget.Movement.Static)
         self.folder_gallery.setSpacing(6)
-        self.folder_gallery.setIconSize(QSize(96, 96))
-        self.folder_gallery.setMaximumHeight(170)
+        self.folder_gallery.setIconSize(QSize(64, 64))
+        self.folder_gallery.setMaximumHeight(120)
         self.folder_gallery.setUniformItemSizes(True)
         self.folder_gallery.setVisible(False)
 
@@ -64,7 +88,6 @@ class PreviewPanel(QWidget):
 
         self.metadata_edit = QTextEdit()
         self.metadata_edit.setReadOnly(True)
-        self.metadata_edit.setMaximumHeight(180)
         self.metadata_edit.setVisible(False)
 
         self.search_results = QListWidget()
@@ -75,12 +98,12 @@ class PreviewPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
-        layout.addWidget(self.title)
+        layout.addWidget(self._header)
         layout.addWidget(self.image_label)
         layout.addWidget(self.folder_gallery)
         layout.addWidget(self.text_edit, 1)
         layout.addWidget(self.details_title)
-        layout.addWidget(self.metadata_edit)
+        layout.addWidget(self.metadata_edit, 1)
         layout.addWidget(self.search_results, 1)
 
         self._preview_worker = None
@@ -88,6 +111,12 @@ class PreviewPanel(QWidget):
         self._show_thumbnails_mode = "local_only"
         self._max_preview_size_mb = 1
         self._gallery_active = False
+
+        self.close_button.clicked.connect(self._on_close_clicked)
+
+    def _on_close_clicked(self):
+        """Close the panel without losing the selection."""
+        self.hide()
 
     def apply_preferences(self, config):
         self._show_thumbnails_mode = str(

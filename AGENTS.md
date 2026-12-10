@@ -33,6 +33,41 @@ adding a second mechanism as a regression:
   `tests/test_ui_icons.py::IconLoadingIsLockedTests` — if those tests fail, restore
   the theme-engine path, do not delete the tests.
 
+- **Compact and adaptive UI — ADR-0003 (`docs/adr/ADR-0003-compact-adaptive-ui.md`).**
+  The interface is governed by a single density system (`lfmapp/ui/density.py`:
+  compact / normal / comfortable tokens for row height, icon sizes, margins,
+  spacing, button padding and font scale) and a responsive controller
+  (`lfmapp/ui/responsive.py`) with hysteresis breakpoints. Rules:
+  - No per-widget `setFixedWidth` / `setMaximumWidth` / `setFixedHeight` that
+    prevent resizing or collapsing (e.g. the sidebar's old `setFixedWidth(220)`).
+  - No inline `setStyleSheet` colors (e.g. `#3a9d23`, `#d85a5a`); use palette
+    roles (`palette(window)`, `palette(highlight)`, …) instead so light, dark
+    and high-contrast themes work.
+  - Density tokens are the one source of truth; default is **compact** when the
+    window height ≤ 800 px or the screen is ≤ 1366×768, otherwise normal.
+  - Chrome budget at 1360×768 maximized: non-list chrome ≤ ~140 px, details
+    view shows ≥ 24 compact rows.
+  - **Row-height enforcement (`_RowHeightDelegate`) applies only to row-based
+    views (Details, List, Flat).  The icon view disables it
+    (`enforce_row_height=False`) so its `sizeHint` returns the icon-grid item
+    size — icons are never squashed to ~24 px.**  `HighlightDelegate` is
+    installed on all views but with `enforce_row_height=False` for the icon
+    view.
+
+- **Roadmap status — `scripts/roadmap_status.py`.** Before finishing a task, run
+  `python3 scripts/roadmap_status.py` and `pytest tests/test_roadmap_status.py`
+  to validate that every ROADMAP.md status marker and heading roll-up is
+  consistent. Keep `ROADMAP.md` checkboxes truthful (see "How to deliver work").
+- **Cross-style UI testing — `scripts/run_style_tests.sh`.** Geometry tests are
+  tagged with `@pytest.mark.geometry` and run once per installed QStyle
+  (Breeze, Adwaita, Fusion, Windows) as separate processes via
+  `scripts/run_style_tests.sh`. The test style is selected once at process
+  start via the `LFM_TEST_STYLE` environment variable (set by
+  `scripts/run_style_tests.sh`), not per-test, to avoid segfaults and event
+  storms. An autouse leak guard in `tests/conftest.py` `deleteLater()`s all
+  top-level widgets after each test to prevent widget leakage between style
+  runs.
+
 ## Current architecture (important)
 
 `lfmapp/ui/main_window.py` is now a **thin composer** (~370 lines). All logic lives in modules with a single responsibility:

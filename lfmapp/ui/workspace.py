@@ -30,10 +30,12 @@ from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QStackedWidget,
+    QStyledItemDelegate,
 )
 
 from lfmapp.models import FileSystemModel
 from lfmapp.services.folder_size_service import FolderSizeWorker
+from lfmapp.ui.density import DensityName, tokens_for
 
 
 class ViewMode(Enum):
@@ -70,6 +72,41 @@ class IconGridSize(Enum):
             return cls(str(value).lower())
         except ValueError:
             return default
+
+
+class _RowHeightDelegate(QStyledItemDelegate):
+    """Item delegate that enforces a fixed row height from density tokens.
+
+    Used so the compact density (22–24 px rows) is actually rendered instead
+    of the style's default (~32 px). Installed on the row-based file views
+    (Details, List, Flat); the icon view uses ``enforce_row_height=False`` so
+    its sizeHint returns the icon-grid item size instead of a fixed row
+    height.  The appearance-rule delegate (HighlightDelegate) subclasses it
+    so highlighting and row height share a single delegate.
+    """
+
+    def __init__(self, row_height: int, parent=None, enforce_row_height: bool = True):
+        super().__init__(parent)
+        self._row_height = max(1, int(row_height))
+        self._enforce_row_height = enforce_row_height
+
+    def set_row_height(self, row_height: int) -> None:
+        self._row_height = max(1, int(row_height))
+        viewport = self.parent()
+        if viewport is not None:
+            viewport.update()
+
+    def set_enforce_row_height(self, enforce: bool) -> None:
+        self._enforce_row_height = bool(enforce)
+        viewport = self.parent()
+        if viewport is not None:
+            viewport.update()
+
+    def sizeHint(self, option, index):
+        hint = super().sizeHint(option, index)
+        if self._enforce_row_height:
+            hint.setHeight(self._row_height)
+        return hint
 
 
 class _SpaceKeyFilter(QObject):
@@ -309,6 +346,7 @@ class Workspace(QWidget):
         self.model.apply_display_preferences()
         self.set_icon_grid_size(self.config.icon_grid_size)
         self._apply_view_icon_sizes()
+        self.apply_density()
         default_view = ViewMode.from_string(
             self.config.data.get("default_view_mode", "details"),
             ViewMode.DETAILS,
@@ -654,6 +692,62 @@ class Workspace(QWidget):
         if self._view_mode == ViewMode.COMPACT:
             self.icon_view.setIconSize(QSize(compact_size, compact_size))
 
+    def apply_density(self, tokens: "DensityTokens | None" = None) -> None:
+        """Apply density tokens to the file views.
+
+        Sets the icon size per view and installs a row-height delegate so the
+        compact density (22–24 px rows) is actually rendered.  Called by
+        MainWindow with the tokens resolved from the window/screen size; falls
+        back to compact tokens when none are supplied.
+        """
+        from lfmapp.ui.density import tokens_for as _tokens_for
+
+        if tokens is None:
+            tokens = tokens_for("compact")
+        self._density_tokens = tokens
+
+        self.details_view.setIconSize(
+            QSize(tokens.details_icon_size, tokens.details_icon_size)
+        )
+        self.list_view.setIconSize(QSize(tokens.list_icon_size, tokens.list_icon_size))
+        self.flat_view.setIconSize(
+            QSize(tokens.details_icon_size, tokens.details_icon_size)
+        )
+        if self._view_mode == ViewMode.ICON:
+            self._apply_icon_grid_size()
+        elif self._view_mode == ViewMode.COMPACT:
+            self.icon_view.setIconSize(
+                QSize(tokens.details_icon_size, tokens.details_icon_size)
+            )
+
+        # Apply the row height to the view's delegate without clobbering an
+        # already-installed HighlightDelegate (which subclasses
+        # _RowHeightDelegate).  Row-based views (Details, List, Flat) enforce
+        # the density row height; the icon view does not (its sizeHint must
+        # return the icon-grid item size instead).
+        row_views = (self.details_view, self.list_view, self.flat_view)
+        for view in row_views:
+            existing = view.itemDelegate()
+            if isinstance(existing, _RowHeightDelegate):
+                existing.set_row_height(tokens.row_height)
+                existing.set_enforce_row_height(True)
+            else:
+                view.setItemDelegate(_RowHeightDelegate(tokens.row_height, self, enforce_row_height=True))
+            if isinstance(view, QTreeView):
+                view.setUniformRowHeights(True)
+            else:
+                view.setUniformItemSizes(True)
+
+        # Icon view: delegate present (so HighlightDelegate can replace it
+        # later) but row-height enforcement disabled — sizeHint must return
+        # the icon-grid item size, not the density row height.
+        existing = self.icon_view.itemDelegate()
+        if isinstance(existing, _RowHeightDelegate):
+            existing.set_enforce_row_height(False)
+        else:
+            self.icon_view.setItemDelegate(_RowHeightDelegate(tokens.row_height, self, enforce_row_height=False))
+        self.icon_view.setUniformItemSizes(True)
+
     # ─── Flat view (backlog P2) ─────────────────────────────────
 
     def set_flat_view_mode(self, mode):
@@ -964,10 +1058,21 @@ class Workspace(QWidget):
         """
         from lfmapp.ui.highlight_delegate import HighlightDelegate
 
-        delegate = HighlightDelegate(self.model, evaluator, parent=self)
+        row_height = getattr(self, "_density_tokens", None)
+        rh = row_height.row_height if row_height is not None else 24
+        # Row-based views enforce row height; icon view does not.
+        delegate = HighlightDelegate(
+            self.model, evaluator, parent=self, row_height=rh, enforce_row_height=True
+        )
         self._highlight_delegate = delegate
-        for view in (self.details_view, self.list_view, self.icon_view):
+        for view in (self.details_view, self.list_view):
             view.setItemDelegate(delegate)
+        # Icon view gets its own HighlightDelegate instance with row-height
+        # enforcement disabled, so sizeHint returns the icon-grid item size.
+        icon_delegate = HighlightDelegate(
+            self.model, evaluator, parent=self, row_height=rh, enforce_row_height=False
+        )
+        self.icon_view.setItemDelegate(icon_delegate)
 
     def refresh_highlighting(self) -> None:
         """Force a repaint so a rule change shows up immediately."""

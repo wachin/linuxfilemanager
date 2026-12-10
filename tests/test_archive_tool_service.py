@@ -17,6 +17,7 @@ from lfmapp.services.archive_tool_service import (
     ArkBackend,
     PeaZipBackend,
 )
+from tests.helpers import close_main_window
 
 _app = None
 
@@ -264,7 +265,7 @@ class ArchiveToolMenuTests(unittest.TestCase):
                 # Ark has no integrity test
                 self.assertNotIn("Check Integrity", texts)
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
     def test_peazip_menu_includes_integrity_test(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -282,7 +283,7 @@ class ArchiveToolMenuTests(unittest.TestCase):
                 self.assertIn("Open with PeaZip", texts)
                 self.assertIn("Check Integrity", texts)
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
     def test_missing_tool_shows_notice_not_empty_menu(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -300,7 +301,7 @@ class ArchiveToolMenuTests(unittest.TestCase):
                 self.assertFalse(actions[0].isEnabled())
                 self.assertIn("not installed", actions[0].text())
             finally:
-                window.deleteLater()
+                close_main_window(window)
 
 
 if __name__ == "__main__":

@@ -13,8 +13,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QPushButton,
-    QSizePolicy,
     QSplitter,
     QStatusBar,
     QTreeView,
@@ -22,7 +20,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from lfmapp.controllers import SelectionController
+from lfmapp.ui.density import tokens_for
 from lfmapp.ui.icons import app_icon
 
 
@@ -30,52 +28,31 @@ class CentralWidgetStatusBarMixin:
     # ─── Central Widget ────────────────────────────────────────
 
     def build_central_widget(self):
-        self.path_widget = QWidget()
-        self.path_widget.setSizePolicy(
-            QSizePolicy.Policy.Preferred,
-            QSizePolicy.Policy.Fixed,
-        )
-        path_layout = QHBoxLayout(self.path_widget)
-        path_layout.setContentsMargins(4, 4, 4, 4)
-        path_layout.setSpacing(6)
-        path_label = QLabel(self.tr("Path:"))
-        path_layout.addWidget(path_label)
-        self.path_edit.setAccessibleName(self.tr("Current folder path"))
-        path_label.setBuddy(self.path_edit)
-        path_layout.addWidget(self.path_edit, 2)
-        go_button = QPushButton(self.tr("Go"))
-        go_button.clicked.connect(self.on_go_to_path)
-        path_layout.addWidget(go_button)
-        self.search_edit.setAccessibleName(self.tr("Search inside this folder"))
-        path_layout.addWidget(self.search_edit, 1)
-        search_button = QPushButton(self.tr("Search"))
-        search_button.clicked.connect(self.on_search_requested)
-        path_layout.addWidget(search_button)
-        filters_button = QPushButton(self.tr("Filters..."))
-        filters_button.clicked.connect(self.on_search_filters_requested)
-        path_layout.addWidget(filters_button)
-        self.path_widget.setMaximumHeight(self.path_widget.sizeHint().height())
-
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.workspace)
         self.splitter.addWidget(self.preview)
+        # Sidebar (0) and preview (2) must not be collapsible to 0 by dragging
+        # the handle — that traps the user in an in-between size and forces a
+        # restart to recover. Collapse/expand is only via F9 / View toggle.
         self.splitter.setCollapsible(0, False)
         self.splitter.setCollapsible(1, False)
-        self.splitter.setCollapsible(2, True)
+        self.splitter.setCollapsible(2, False)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 0)
-        self.splitter.setSizes([180, 760, 220])
+        self.splitter.setSizes([170, 760, 220])
+
+        # Clamp sidebar width so it can never disappear or get stuck:
+        # ~48 px icon rail (minimum), default ~170 px, max ~320 px (ROADMAP 14.3).
+        self.sidebar.setMinimumWidth(48)
+        self.sidebar.setMaximumWidth(320)
 
         central = QWidget()
         central_layout = QVBoxLayout(central)
         central_layout.setContentsMargins(2, 2, 2, 2)
         central_layout.setSpacing(4)
-        central_layout.addWidget(self.path_widget, 0)
         central_layout.addWidget(self.tabbar)
-        self.selection_bar = None
-        self.build_selection_bar(central_layout)
         central_layout.addWidget(self.splitter, 1)
         self.build_notification_area(central_layout)
         self.build_operation_center_panel(central_layout)
@@ -89,58 +66,64 @@ class CentralWidgetStatusBarMixin:
         self.status_items = QLabel()
         self.status_selection = QLabel()
         self.status_space = QLabel()
-        self.status_view_persistence = QLabel()
-        self.status_view_persistence.setContentsMargins(6, 2, 6, 2)
-        self.status_view_persistence.setStyleSheet(
-            "border-radius: 6px; padding: 2px 8px;"
-        )
 
+        # Compact single-line status bar (<= 22 px): no padding, no pill.
+        # Folder view persistence stays reachable from View > Remember folder
+        # view and Preferences; its tooltip/help text lives there.
+        for label in (self.status_items, self.status_selection, self.status_space):
+            label.setContentsMargins(0, 0, 0, 0)
         statusbar = self.statusBar()
+        statusbar.setStyleSheet("QStatusBar { border: none; padding: 0px; }")
+        statusbar.setContentsMargins(2, 0, 2, 0)
+        from lfmapp.ui.density import tokens_for
+        statusbar.setFixedHeight(tokens_for("compact").status_bar_height)
         self.jobs_status_button = self.build_jobs_status_button()
         statusbar.addPermanentWidget(self.jobs_status_button)
         statusbar.addPermanentWidget(self.status_items, 1)
         statusbar.addPermanentWidget(self.status_selection, 1)
         statusbar.addPermanentWidget(self.status_space, 1)
-        statusbar.addPermanentWidget(self.status_view_persistence)
 
     def update_statusbar(self):
-        """Update status bar with current folder info."""
+        """Update status bar with current folder info.
+
+        Single compact line: ``N items | M selected (size) | free space``.
+        """
         current = self.workspace.current_path()
         if not current:
             return
 
-        # Item count
+        # Item count + selection + free space, combined in one label.
         try:
             count = sum(1 for _ in current.iterdir())
-            self.status_items.setText(self.tr("  {count} items").format(count=count))
         except (PermissionError, FileNotFoundError, OSError):
-            # The current folder may have been removed or renamed while it was
-            # displayed (e.g. during an operation on the parent); never crash
-            # the status refresh because of a vanished path.
-            self.status_items.setText(self.tr("  (unavailable)"))
+            count = None
 
-        # Selection info (derived by the selection controller, Fase 1.1)
+        parts = []
+        if count is not None:
+            parts.append(self.tr("{count} items").format(count=count))
+
         selected = self.workspace.selected_paths()
         if selected:
+            from lfmapp.controllers import SelectionController
+
             summary = SelectionController.summarize(selected)
             total_size = summary.total_file_size()
             size_str = self._human_size(total_size) if total_size else ""
-            self.status_selection.setText(
-                self.tr("  {count} selected  {size}").format(count=summary.count, size=size_str)
-            )
-        else:
-            self.status_selection.setText("")
+            parts.append(self.tr("{count} selected{size}").format(count=summary.count, size=(" (" + size_str + ")" if size_str else "")))
 
-        # Disk space
         try:
             usage = shutil.disk_usage(str(current))
             free_str = self._human_size(usage.free)
-            total_str = self._human_size(usage.total)
-            self.status_space.setText(
-                self.tr("  {free} free of {total}  ").format(free=free_str, total=total_str)
-            )
+            parts.append(self.tr("{free} free").format(free=free_str))
         except OSError:
-            self.status_space.setText("")
+            pass
+
+        text = " | ".join(parts)
+        self.status_items.setText(" " + text if text else "")
+
+        # Hide the other two labels now that their info is merged above.
+        self.status_selection.setText("")
+        self.status_space.setText("")
 
     @staticmethod
     def _human_size(size: int) -> str:

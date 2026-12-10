@@ -11,8 +11,97 @@ Provides a pytest fixture that builds a realistic temporary tree with:
 import os
 import stat
 import sys
+from unittest.mock import patch
 
 import pytest
+from PyQt6.QtCore import QEvent
+from PyQt6.QtWidgets import QApplication, QMessageBox, QStyleFactory
+
+# ---------------------------------------------------------------------------
+# Cross-style geometry testing
+# ---------------------------------------------------------------------------
+
+# Styles used for geometry/cross-style tests.  Only styles actually installed
+# in Qt are exercised; the list is intersected with QStyleFactory.keys().
+_CROSS_STYLE_CANDIDATES = ("Breeze", "Adwaita", "Fusion", "Windows")
+
+
+def cross_style_names():
+    """Return the subset of candidate styles available in this Qt build."""
+    available = {s.lower() for s in QStyleFactory.keys()}
+    return [s for s in _CROSS_STYLE_CANDIDATES if s.lower() in available]
+
+
+# Read LFM_TEST_STYLE once at import time.  scripts/run_style_tests.sh sets
+# this to a single QStyleFactory key and runs pytest once per style, so the
+# style is applied exactly once at process start -- before any widget exists --
+# instead of being flipped per test (which caused segfaults and event-loop
+  # slowdowns under pytest-qt).
+_LFM_TEST_STYLE = os.environ.get("LFM_TEST_STYLE", "").strip()
+
+
+def pytest_configure(config):
+    """Apply the test style (from LFM_TEST_STYLE) once at startup, before any
+    widgets exist.  Also register the ``geometry`` marker."""
+    config.addinivalue_line("markers", "geometry(name): geometry test that should only run under the named style (or under LFM_TEST_STYLE if no name is given).")
+    if _LFM_TEST_STYLE:
+        app = QApplication.instance()
+        if app is None:
+            app = QApplication([])
+        style = QStyleFactory.create(_LFM_TEST_STYLE)
+        if style is not None:
+            app.setStyle(style)
+
+
+def current_style_name():
+    """Return the objectName of the current QApplication style."""
+    app = QApplication.instance()
+    if app is None:
+        return ""
+    return app.style().objectName()
+
+
+@pytest.fixture
+def geometry_style(request):
+    """Fixture for geometry tests: skip unless the current process style matches
+    the marker argument (or LFM_TEST_STYLE if no argument is given)."""
+    marker = request.node.get_closest_marker("geometry")
+    if marker is None:
+        yield
+        return
+    requested = marker.args[0] if marker.args else _LFM_TEST_STYLE
+    current = current_style_name()
+    if requested and requested.lower() != current.lower():
+        pytest.skip(f"geometry test for style {requested!r}, current style is {current!r}")
+    yield
+
+
+# ---------------------------------------------------------------------------
+# Leak guard: after every test, close all top-level widgets and fail if any
+# visible top-level widget remains (catches leaked dialogs/windows that would
+# be re-polished on the next style change and cause segfaults / event storms).
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _leak_guard():
+    """Close and deleteLater all top-level widgets after each test, then fail
+    if any visible top-level widget remains."""
+    yield
+    app = QApplication.instance()
+    if app is None:
+        return
+    # Close and deleteLater every top-level widget created during the test,
+    # whether visible or not. Closed-but-not-deleted widgets still receive
+    # style-change events and can cause an event storm.
+    for w in list(app.topLevelWidgets()):
+        w.deleteLater()
+    app.processEvents()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    leaked = [w for w in app.topLevelWidgets() if w.isVisible()]
+    if leaked:
+        names = ", ".join(f"{w!r} ({w.objectName()})" for w in leaked)
+        pytest.fail(f"Leaked visible top-level widget(s) after test: {names}")
 
 
 def _make_tree(root):

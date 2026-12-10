@@ -9,12 +9,13 @@ Left panel with:
 """
 
 from pathlib import Path
+import os
 
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal, QRect, QSize
 from PyQt6.QtGui import QIcon, QPainter, QPalette
 from PyQt6.QtWidgets import (
-    QFrame, QLabel, QListWidget, QListWidgetItem,
-    QStyle, QStyleOptionTab, QTabBar, QTabWidget, QVBoxLayout, QWidget
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QPushButton, QStyle, QStyleOptionTab, QTabBar, QTabWidget, QVBoxLayout, QWidget
 )
 
 from lfmapp.core.paths import HOME_DIR
@@ -68,13 +69,24 @@ class Sidebar(QWidget):
 
     itemActivated = pyqtSignal(QListWidgetItem)
 
-    def __init__(self, bookmarks=None, parent=None, lazy_network=True):
+    def __init__(self, bookmarks=None, parent=None, lazy_network=True, config=None):
         super().__init__(parent)
         self.setObjectName("sidebar")
-        self.setFixedWidth(220)
+        # Resizable sidebar (Phase 14.3): min icon rail ~48 px, default ~170 px,
+        # max ~320 px. Collapsible by dragging or with the View toggle / F9.
+        self.setMinimumWidth(48)
+        self.setMaximumWidth(320)
         self._bookmarks = list(bookmarks or [])
         self._frequent_folders = []
         self._lazy_network = lazy_network
+        self._config = config
+        # Single-click activation for Quick Access items (enabled by default).
+        # Can be toggled in Tools > Preferences > Behavior.
+        self._single_click = bool(
+            config.data.get("open_items_with_single_click", True)
+            if config is not None
+            else True
+        )
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -111,6 +123,9 @@ class Sidebar(QWidget):
         self._apply_sidebar_style()
         self._on_tab_changed(self.tab_widget.currentIndex())
 
+        # ── Operations toolbar (Phase 14 Part 1) ──────────────────
+        self._build_operations_toolbar(layout)
+
         self.populate()
 
     def _create_section_list(self) -> QListWidget:
@@ -118,7 +133,14 @@ class Sidebar(QWidget):
         section_list.setAlternatingRowColors(True)
         section_list.setFrameShape(QFrame.Shape.NoFrame)
         section_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        section_list.itemDoubleClicked.connect(self._on_item_activated)
+        section_list.setUniformItemSizes(True)
+        section_list.setIconSize(QSize(16, 16))
+        # Single-click vs double-click activation, per Preferences > Behavior.
+        if self._single_click:
+            section_list.itemClicked.connect(self._on_item_activated)
+        else:
+            section_list.itemDoubleClicked.connect(self._on_item_activated)
+        # itemActivated (Enter / Space on keyboard) always triggers activation.
         section_list.itemActivated.connect(self._on_item_activated)
         return section_list
 
@@ -126,23 +148,33 @@ class Sidebar(QWidget):
         label = QLabel(title, self)
         label.setObjectName("sidebarSectionTitle")
         label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
+        # The label is kept only to stake an accessible name on the list; it is
+        # NOT added to any layout and MUST stay hidden, otherwise its text
+        # paints over the sidebar tab icons (B1).
+        label.hide()
         return label
 
     def _create_tab_page(self, title_label: QLabel, section_list: QListWidget) -> QWidget:
         page = QWidget(self)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        layout.addWidget(title_label)
+        layout.setSpacing(0)
+        # The section title label is intentionally NOT added to the layout:
+        # the tab bar already carries the section name (e.g. "Quick Access"),
+        # so a second title row would waste vertical space.  The label is
+        # kept only to stake an accessible name on the list.
         layout.addWidget(section_list)
         return page
 
     def _add_tab(self, section_list: QListWidget, title_label: QLabel, title: str, icon: QIcon):
         page = self._create_tab_page(title_label, section_list)
-        index = self.tab_widget.addTab(page, icon, title)
+        # Icon-only tabs: no visible text (text overlaps the icon in Breeze/
+        # Adwaita).  Keep the title as tooltip and accessible name.
+        index = self.tab_widget.addTab(page, icon, "")
         self.tab_widget.tabBar().setTabToolTip(index, title)
-        # Accessibility: the tab bar paints icons only but keeps the tab text,
-        # which assistive tech reads as the tab name; also name the list, the
+        self.tab_widget.tabBar().setTabText(index, "")
+        # Accessibility: the tab bar paints icons only; the list name is the
+        # accessible name read by assistive tech.  Also name the list, the
         # section heading and the tab bar container.
         self.tab_widget.tabBar().setAccessibleName(self.tr("Sidebar sections"))
         section_list.setAccessibleName(title)
@@ -152,6 +184,138 @@ class Sidebar(QWidget):
     def _on_tab_changed(self, index: int):
         self.tab_widget.tabBar().update()
         self.tab_widget.tabBar().updateGeometry()
+
+    # ── Operations toolbar (Phase 14 Part 1) ──────────────────
+
+    def _build_operations_toolbar(self, layout):
+        """Build the file operations toolbar for the sidebar.
+
+        Contains: Cut, Copy, Paste, Rename, Delete — icon-only buttons that
+        are enabled/disabled based on the current selection and clipboard
+        state. Placed between the sidebar tab strip and the section lists.
+        """
+        toolbar = QHBoxLayout()
+        toolbar.setContentsMargins(4, 4, 4, 4)
+        toolbar.setSpacing(4)
+
+        self._ops_cut_btn = QPushButton(app_icon("edit-cut", "edit-cut"), "", self)
+        self._ops_cut_btn.setToolTip(self.tr("Cut (Ctrl+X)"))
+        self._ops_cut_btn.setEnabled(False)
+        self._ops_cut_btn.setFixedSize(24, 24)
+        self._ops_cut_btn.setIconSize(QSize(16, 16))
+        self._ops_cut_btn.setFlat(True)
+        toolbar.addWidget(self._ops_cut_btn)
+
+        self._ops_copy_btn = QPushButton(app_icon("edit-copy", "edit-copy"), "", self)
+        self._ops_copy_btn.setToolTip(self.tr("Copy (Ctrl+C)"))
+        self._ops_copy_btn.setEnabled(False)
+        self._ops_copy_btn.setFixedSize(24, 24)
+        self._ops_copy_btn.setIconSize(QSize(16, 16))
+        self._ops_copy_btn.setFlat(True)
+        toolbar.addWidget(self._ops_copy_btn)
+
+        self._ops_paste_btn = QPushButton(app_icon("edit-paste", "edit-paste"), "", self)
+        self._ops_paste_btn.setToolTip(self.tr("Paste (Ctrl+V)"))
+        self._ops_paste_btn.setEnabled(False)
+        self._ops_paste_btn.setFixedSize(24, 24)
+        self._ops_paste_btn.setIconSize(QSize(16, 16))
+        self._ops_paste_btn.setFlat(True)
+        toolbar.addWidget(self._ops_paste_btn)
+
+        self._ops_rename_btn = QPushButton(app_icon("edit-rename", "edit-rename"), "", self)
+        self._ops_rename_btn.setToolTip(self.tr("Rename (F2)"))
+        self._ops_rename_btn.setEnabled(False)
+        self._ops_rename_btn.setFixedSize(24, 24)
+        self._ops_rename_btn.setIconSize(QSize(16, 16))
+        self._ops_rename_btn.setFlat(True)
+        toolbar.addWidget(self._ops_rename_btn)
+
+        self._ops_delete_btn = QPushButton(app_icon("edit-delete", "edit-delete"), "", self)
+        self._ops_delete_btn.setToolTip(self.tr("Delete"))
+        self._ops_delete_btn.setEnabled(False)
+        self._ops_delete_btn.setFixedSize(24, 24)
+        self._ops_delete_btn.setIconSize(QSize(16, 16))
+        self._ops_delete_btn.setFlat(True)
+        toolbar.addWidget(self._ops_delete_btn)
+
+        toolbar.addStretch()
+
+        toolbar_widget = QWidget(self)
+        toolbar_widget.setLayout(toolbar)
+        layout.addWidget(toolbar_widget)
+
+        # Separator below operations toolbar
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setFrameShadow(QFrame.Shadow.Plain)
+        sep.setFixedHeight(1)
+        sep.setStyleSheet("QFrame { color: palette(mid); margin: 4px 0; }")
+        layout.addWidget(sep)
+
+    def update_operations_toolbar(self):
+        """Update the enabled state of the sidebar operation buttons based on
+        the current selection and clipboard state."""
+        selected = self._current_selected_paths()
+        has_selection = len(selected) > 0
+
+        # Cut: enabled when something is selected
+        self._ops_cut_btn.setEnabled(has_selection)
+
+        # Copy: enabled when something is selected
+        self._ops_copy_btn.setEnabled(has_selection)
+
+        # Paste: enabled when clipboard has file data and destination is writable
+        self._ops_paste_btn.setEnabled(self._can_paste())
+
+        # Rename: enabled when exactly one item is selected
+        self._ops_rename_btn.setEnabled(len(selected) == 1)
+
+        # Delete: enabled when something is selected
+        self._ops_delete_btn.setEnabled(has_selection)
+
+    def _current_selected_paths(self) -> list:
+        """Return the currently selected paths from the workspace."""
+        # Walk up the parent chain to find the MainWindow (which has .workspace).
+        obj = self
+        while obj is not None:
+            workspace = getattr(obj, "workspace", None)
+            if workspace is not None:
+                return list(workspace.selected_paths())
+            obj = obj.parent()
+        return []
+
+    def _can_paste(self) -> bool:
+        """Return True if paste is possible (clipboard has file data, destination writable)."""
+        from PyQt6.QtWidgets import QApplication
+        clipboard = QApplication.clipboard()
+        if clipboard is None:
+            return False
+        mime = clipboard.mimeData()
+        if mime is None:
+            return False
+        if not mime.hasUrls():
+            return False
+        urls = mime.urls()
+        if not urls:
+            return False
+        # Check if the destination is writable
+        dest = self._current_destination()
+        if not dest:
+            return False
+        try:
+            return dest.exists() and dest.is_dir() and os.access(dest, os.W_OK)
+        except OSError:
+            return False
+
+    def _current_destination(self) -> Path | None:
+        """Return the current destination folder for paste operations."""
+        obj = self
+        while obj is not None:
+            workspace = getattr(obj, "workspace", None)
+            if workspace is not None:
+                return workspace.current_path()
+            obj = obj.parent()
+        return None
 
     def _apply_sidebar_style(self):
         self.tab_widget.setStyleSheet(
@@ -172,10 +336,12 @@ class Sidebar(QWidget):
             QListWidget {
                 border: none;
                 background: palette(base);
-                padding: 4px 0;
+                padding: 0;
             }
             QListWidget::item {
-                padding: 4px 8px;
+                padding: 0px 4px;
+                min-height: 22px;
+                max-height: 24px;
             }
             QListWidget::item:selected {
                 background: palette(highlight);
@@ -188,6 +354,36 @@ class Sidebar(QWidget):
     def _on_item_activated(self, item):
         if item is not None:
             self.itemActivated.emit(item)
+
+    def set_single_click(self, enabled: bool):
+        """Reconnect section lists to single-click or double-click activation.
+
+        Called when the user toggles "Single click to open items" in
+        Tools > Preferences > Behavior.  itemActivated (Enter / Space) is
+        always kept for keyboard accessibility.
+        """
+        if self._single_click == enabled:
+            return
+        self._single_click = enabled
+        for section_list in (
+            self.quick_list,
+            self.computer_list,
+            self.network_list,
+            self.bookmark_list,
+            self.recent_list,
+        ):
+            try:
+                section_list.itemClicked.disconnect(self._on_item_activated)
+            except TypeError:
+                pass
+            try:
+                section_list.itemDoubleClicked.disconnect(self._on_item_activated)
+            except TypeError:
+                pass
+            if enabled:
+                section_list.itemClicked.connect(self._on_item_activated)
+            else:
+                section_list.itemDoubleClicked.connect(self._on_item_activated)
 
     def populate(self):
         """Populate all sidebar sections."""

@@ -70,7 +70,8 @@ class ConfigTests(unittest.TestCase):
     def test_sidebar_and_preview_visibility_defaults(self):
         cfg = config_module.Config()
         self.assertTrue(cfg.sidebar_visible)
-        self.assertTrue(cfg.preview_visible)
+        # Preview panel defaults to hidden (Phase 14.4).
+        self.assertFalse(cfg.preview_visible)
 
     def test_selection_checkboxes_persist(self):
         cfg = config_module.Config()

@@ -575,6 +575,35 @@ class PreferencesDialog(QDialog):
             grid.addWidget(checkbox, index % 7, index // 7)
         layout.insertWidget(layout.count() - 1, group)
 
+        # Address bar style selector.
+        ab_group = QGroupBox(self.tr("Address Bar"), self)
+        ab_layout = QVBoxLayout(ab_group)
+        ab_layout.addWidget(
+            QLabel(
+                self.tr(
+                    "Choose how the location bar is displayed in the top row:"
+                ),
+                self,
+            )
+        )
+        self.address_bar_style_combo = QComboBox(self)
+        self.address_bar_style_combo.addItem(self.tr("Breadcrumbs"), "breadcrumbs")
+        self.address_bar_style_combo.addItem(
+            self.tr("Text Field (always editable)"), "text_field"
+        )
+        ab_layout.addWidget(self.address_bar_style_combo)
+        ab_note = QLabel(
+            self.tr(
+                "In breadcrumbs mode, click segments to navigate or use the "
+                "pencil button / Ctrl+L / F6 to edit. In text field mode, the "
+                "full path is always editable; Enter navigates, Esc restores."
+            ),
+            self,
+        )
+        ab_note.setWordWrap(True)
+        ab_layout.addWidget(ab_note)
+        layout.insertWidget(layout.count() - 1, ab_group)
+
     def _build_context_menus_page(self):
         layout = self._add_page("Visible Entries")
         modern_group = QGroupBox(self.tr("Modern Context Menu"), self)
@@ -672,7 +701,7 @@ class PreferencesDialog(QDialog):
         self._set_combo_data(self.list_zoom_combo, self.config.data.get("list_view_zoom_percent", 50))
         self.tree_show_only_folders_checkbox.setChecked(bool(self.config.data.get("tree_view_show_only_folders", True)))
 
-        single_click = bool(self.config.data.get("open_items_with_single_click", False))
+        single_click = bool(self.config.data.get("open_items_with_single_click", True))
         self.single_click_checkbox.setChecked(single_click)
         self.double_click_checkbox.setChecked(not single_click)
         self.rename_second_click_checkbox.setChecked(bool(self.config.data.get("rename_with_second_click", False)))
@@ -711,6 +740,9 @@ class PreferencesDialog(QDialog):
         self.advanced_permissions_checkbox.setChecked(bool(self.config.data.get("show_advanced_permissions", False)))
         self.move_copy_bookmarks_checkbox.setChecked(bool(self.config.data.get("move_copy_menu_show_bookmarks", True)))
         self.move_copy_devices_checkbox.setChecked(bool(self.config.data.get("move_copy_menu_show_devices", True)))
+        self.address_bar_style_combo.setCurrentIndex(
+            self.address_bar_style_combo.findData(self.config.address_bar_style)
+        )
 
         self._populate_list_columns()
 
@@ -943,4 +975,5 @@ class PreferencesDialog(QDialog):
             "ui_font_weight": self.config.ui_font_weight,
             "ui_font_italic": self.config.ui_font_italic,
             "preferred_terminal": self.config.preferred_terminal,
+            "address_bar_style": self.address_bar_style_combo.currentData(),
         }

@@ -31,6 +31,7 @@ from lfmapp.services.flat_view_service import (
 from lfmapp.models.flat_view_model import FlatViewModel
 from lfmapp.ui.main_window import MainWindow
 from lfmapp.ui.workspace import ViewMode
+from tests.helpers import close_main_window
 
 
 _APP = None
@@ -243,7 +244,7 @@ class FlatViewGuiTests(unittest.TestCase):
 
     def _window(self) -> MainWindow:
         window = MainWindow()
-        self.addCleanup(window.close)
+        self.addCleanup(close_main_window, window)
         return window
 
     def _pump_flat_scan(self, window, minimum: int):
