@@ -14,9 +14,10 @@ Two styles are supported via :attr:`config.address_bar_style`:
   times;  :kbd:`Enter` navigates, :kbd:`Esc` restores the current path.
 
 The control stays in one row (~32 px) together with the navigation buttons
-and the search field, so the top chrome is a single slim bar instead of a
-toolbar plus a separate path bar.  When the path is very long, intermediate
-segments are collapsed with ``…`` so the search field never disappears.
+and the search field.  When the path is too long to fit, intermediate
+segments are collapsed from the **left** with a leading ``…`` (like Dolphin
+and Windows Explorer), keeping the home icon and the final segment visible
+so the search field never disappears.
 """
 
 from __future__ import annotations
@@ -253,11 +254,11 @@ class BreadcrumbPathBar(QWidget):
         ``is_collapsed=True`` marks a ``…`` placeholder for collapsed
         intermediate folders.
 
-        Strategy:
+        Strategy (Dolphin / Windows Explorer style — collapse from the LEFT):
         1. If 3 or fewer segments, show all.
         2. Try to show all with long intermediate names shortened.
-        3. If still too wide, collapse intermediate folders: show first,
-           ``…``, last.
+        3. If still too wide, collapse from the left keeping HOME + last:
+           ``HOME > … > last`` or ``… > last`` (home stays visible).
         4. If even that does not fit, show only the last segment.
         """
         if len(self._segments) <= 3:
@@ -289,23 +290,35 @@ class BreadcrumbPathBar(QWidget):
         if total_width <= max_width:
             return [(label, p, False) for _, label, p in shortened]
 
-        # Attempt 2: collapse intermediate folders → first > … > last
+        # Attempt 2: collapse from the LEFT (Dolphin / Windows Explorer style).
+        # Keep HOME + final segment; put … at the start of collapsed part.
         first_label, first_p = self._segments[0]
         first_display = self._shorten_label(first_label, False)
         last_display = self._shorten_label(last_label, True)
-        collapsed_width = (
+
+        # HOME > … > last
+        collapsed_width_home = (
             fm.horizontalAdvance(first_display)
             + sep_width
             + fm.horizontalAdvance("\u2026")
             + sep_width
             + fm.horizontalAdvance(last_display)
         )
-        if collapsed_width <= max_width:
+        if collapsed_width_home <= max_width:
             return [
                 (first_label, first_p, False),
                 ("\u2026", None, True),
                 (last_label, last_p, False),
             ]
+
+        # … > last (even home does not fit; collapse everything but last)
+        collapsed_width = (
+            fm.horizontalAdvance("\u2026")
+            + sep_width
+            + fm.horizontalAdvance(last_display)
+        )
+        if collapsed_width <= max_width:
+            return [("\u2026", None, True), (last_label, last_p, False)]
 
         # Attempt 3: only the last segment fits.
         return [(last_label, last_p, False)]
