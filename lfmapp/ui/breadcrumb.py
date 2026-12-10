@@ -28,8 +28,8 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QCompleter,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
-    QPushButton,
     QSizePolicy,
     QToolButton,
     QWidget,
@@ -232,6 +232,7 @@ class BreadcrumbPathBar(QWidget):
                 btn.setToolTip(str(p))
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+                btn.setAutoRaise(True)
                 btn.setSizePolicy(
                     QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
                 )
@@ -240,14 +241,16 @@ class BreadcrumbPathBar(QWidget):
                 btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
                 self._button_layout.addWidget(btn)
             else:
-                # Regular segment: text label
+                # Regular segment: text label (QToolButton like the working example)
                 display = label
                 if not is_last and len(label) > 12:
                     display = label[:6] + "\u2026" + label[-4:]
-                btn = QPushButton(display, self._button_area)
-                btn.setFlat(True)
+                btn = QToolButton(self._button_area)
+                btn.setText(display)
                 btn.setToolTip(str(p))
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+                btn.setAutoRaise(True)
                 btn.setSizePolicy(
                     QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
                 )
@@ -261,15 +264,14 @@ class BreadcrumbPathBar(QWidget):
                 self._button_layout.addWidget(btn)
 
             if i < n - 1:
-                dot = QPushButton(sep, self._button_area)
-                dot.setFlat(True)
-                dot.setEnabled(False)
+                dot = QLabel(sep, self._button_area)
+                dot.setAlignment(Qt.AlignmentFlag.AlignVCenter)
                 dot.setSizePolicy(
                     QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
                 )
                 self._button_layout.addWidget(dot)
 
-        # Push segments to the left so they never stretch to fill the bar.
+        # Push any extra space to the right so segments stay left-aligned.
         self._button_layout.addStretch()
 
     def _commit_edit(self) -> None:
