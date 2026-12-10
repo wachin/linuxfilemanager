@@ -313,7 +313,8 @@ class BreadcrumbPathBar(QWidget):
             collapsed_w = fm.horizontalAdvance("\u2026")
             if chosen_width + sep_width + collapsed_w <= max_width:
                 chosen.insert(0, ("\u2026", None, True))
-            return [(label, p, label == "\u2026") for label, p, _ in chosen]
+            # chosen tuples are (display, label, path); return (label, path, collapsed)
+            return [(lbl, pth, lbl == "\u2026") for lbl, _, pth in chosen]
 
         # Only the last segment fits.
         return [("\u2026", None, True), (last_label, last_p, False)]
