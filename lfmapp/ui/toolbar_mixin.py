@@ -66,12 +66,14 @@ class ToolbarMixin:
         toolbar.addSeparator()
 
         # Search field with an inline icon; Enter searches.
+        # Always visible with a fixed width slightly wider than the preview
+        # panel's minimum width (160 px compact / 180 normal / 200 comfortable).
         self.search_edit.addAction(
             app_icon("edit-find", "system-search"),
             QLineEdit.ActionPosition.LeadingPosition,
         )
         self.search_edit.setPlaceholderText(self.tr("Search…"))
-        self.search_edit.setMinimumWidth(160)
+        self.search_edit.setFixedWidth(220)
         toolbar.addWidget(self.search_edit)
 
         toolbar.addSeparator()

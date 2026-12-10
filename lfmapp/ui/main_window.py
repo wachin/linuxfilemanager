@@ -332,6 +332,9 @@ class MainWindow(PaletteActionsMixin, NotificationsMixin, ContextMenuMixin, File
         # Preview auto-hide on narrow windows (without overwriting user pref)
         if state.preview_auto_hidden and not self.config.preview_visible:
             self.preview.hide()
+        # Search field must always remain visible (fixed width, never hidden
+        # by responsive collapsing).
+        self.search_edit.setVisible(True)
         # Force compact density on small heights
         # (density tokens are consumed by the widgets; placeholder here)
         self._responsive_applied = True
