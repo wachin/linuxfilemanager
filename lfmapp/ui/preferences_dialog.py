@@ -701,7 +701,7 @@ class PreferencesDialog(QDialog):
         self._set_combo_data(self.list_zoom_combo, self.config.data.get("list_view_zoom_percent", 50))
         self.tree_show_only_folders_checkbox.setChecked(bool(self.config.data.get("tree_view_show_only_folders", True)))
 
-        single_click = bool(self.config.data.get("open_items_with_single_click", False))
+        single_click = bool(self.config.data.get("open_items_with_single_click", True))
         self.single_click_checkbox.setChecked(single_click)
         self.double_click_checkbox.setChecked(not single_click)
         self.rename_second_click_checkbox.setChecked(bool(self.config.data.get("rename_with_second_click", False)))
