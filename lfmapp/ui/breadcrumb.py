@@ -3,7 +3,7 @@
 A single, editable breadcrumb control that replaces the old separate path row.
 It renders the current path as clickable segment buttons (clicking a segment
 navigates to that level) and offers an editable text mode activated by
-clicking the empty area, pressing :kbd:`Ctrl+L`, or pressing :kbd:`F6`; 
+clicking the empty area, pressing :kbd:`Ctrl+L`, or pressing :kbd:`F6`;
 :kbd:`Enter` navigates.
 
 Two styles are supported via :attr:`config.address_bar_style`:
@@ -15,7 +15,8 @@ Two styles are supported via :attr:`config.address_bar_style`:
 
 The control stays in one row (~32 px) together with the navigation buttons
 and the search field, so the top chrome is a single slim bar instead of a
-toolbar plus a separate path row.
+toolbar plus a separate path bar.  When the path is very long, intermediate
+segments are collapsed with ``…`` so the search field never disappears.
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ class BreadcrumbPathBar(QWidget):
         self._current_path = Path.home()
         self._segments: list[tuple[str, Path]] = []  # (label, absolute path)
         self._style = "breadcrumbs"  # "breadcrumbs" or "text_field"
+        self._rebuild_guard = False  # prevent resizeEvent loops
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(2, 0, 2, 0)
@@ -61,6 +63,9 @@ class BreadcrumbPathBar(QWidget):
         self._button_area.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred
         )
+        # Maximum width is set dynamically in resizeEvent so the search field
+        # always keeps its fixed width (220 px) and never disappears.
+        self._button_area.setMaximumWidth(500)
         self._button_layout = QHBoxLayout(self._button_area)
         self._button_layout.setContentsMargins(0, 0, 0, 0)
         self._button_layout.setSpacing(2)
@@ -150,7 +155,23 @@ class BreadcrumbPathBar(QWidget):
             self._pencil_button.show()
         self._button_area.setFocus()
 
-    # ── internal ────────────────────────────────────────────────
+    def resizeEvent(self, event):  # noqa: N802
+        """Recalculate breadcrumb layout when the window is resized so the
+        search field always keeps its fixed width and never disappears."""
+        super().resizeEvent(event)
+        if self._rebuild_guard or self._style != "breadcrumbs":
+            return
+        # Estimate how much horizontal room is available for the breadcrumb.
+        # Leave room for navigation buttons (~200 px) + search field (220 px)
+        # + separators (~40 px) + margins.
+        parent = self.parent()
+        available = parent.width() if parent is not None else self.width()
+        max_breadcrumb = max(300, available - 460)
+        if self._button_area.maximumWidth() != max_breadcrumb:
+            self._button_area.setMaximumWidth(max_breadcrumb)
+            self._rebuild_buttons()
+
+    # ── internal ──────────────────────────────────────────────
     def _resolve_path(self, text: str) -> Path | None:
         """Resolve a user-typed path to an absolute Path, or None if invalid.
 
@@ -212,6 +233,83 @@ class BreadcrumbPathBar(QWidget):
                 segments.append((part, acc))
         return segments
 
+    def _shorten_label(self, label: str, is_last: bool) -> str:
+        """Return a shortened display label for *label*.
+
+        The last segment is never shortened (user needs to see the full name).
+        Intermediate segments longer than 12 chars are shortened to
+        ``first6…last4``.
+        """
+        if is_last:
+            return label
+        if len(label) > 12:
+            return label[:6] + "\u2026" + label[-4:]
+        return label
+
+    def _calculate_display_segments(self) -> list[tuple[str, Path | None, bool]]:
+        """Decide which segments to show based on the available width.
+
+        Returns a list of ``(label, path_or_None, is_collapsed)`` tuples.
+        ``is_collapsed=True`` marks a ``…`` placeholder for collapsed
+        intermediate folders.
+
+        Strategy:
+        1. If 3 or fewer segments, show all.
+        2. Try to show all with long intermediate names shortened.
+        3. If still too wide, collapse intermediate folders: show first,
+           ``…``, last.
+        4. If even that does not fit, show only the last segment.
+        """
+        if len(self._segments) <= 3:
+            return [(label, p, False) for label, p in self._segments]
+
+        fm = self.fontMetrics()
+        sep = self.tr("\u203a")
+        sep_width = fm.horizontalAdvance(sep) + 4  # +4 for layout spacing
+
+        max_width = self._button_area.maximumWidth()
+        if not max_width or max_width <= 0:
+            max_width = 500
+
+        # Attempt 1: show all segments with long intermediate names shortened.
+        total_width = 0
+        shortened: list[tuple[str, str, Path]] = []  # (display, label, path)
+        for label, p in self._segments:
+            display = self._shorten_label(label, False)
+            shortened.append((display, label, p))
+            total_width += fm.horizontalAdvance(display) + sep_width
+        # Remove the trailing separator (not needed after the last segment).
+        total_width -= sep_width
+        # The last segment is never shortened, so add its full width difference.
+        last_label, last_p = self._segments[-1]
+        last_full_width = fm.horizontalAdvance(last_label)
+        last_short_width = fm.horizontalAdvance(self._shorten_label(last_label, True))
+        total_width += last_full_width - last_short_width
+
+        if total_width <= max_width:
+            return [(label, p, False) for _, label, p in shortened]
+
+        # Attempt 2: collapse intermediate folders → first > … > last
+        first_label, first_p = self._segments[0]
+        first_display = self._shorten_label(first_label, False)
+        last_display = self._shorten_label(last_label, True)
+        collapsed_width = (
+            fm.horizontalAdvance(first_display)
+            + sep_width
+            + fm.horizontalAdvance("\u2026")
+            + sep_width
+            + fm.horizontalAdvance(last_display)
+        )
+        if collapsed_width <= max_width:
+            return [
+                (first_label, first_p, False),
+                ("\u2026", None, True),
+                (last_label, last_p, False),
+            ]
+
+        # Attempt 3: only the last segment fits.
+        return [(last_label, last_p, False)]
+
     def _rebuild_buttons(self) -> None:
         # Clear existing buttons.
         while self._button_layout.count():
@@ -221,8 +319,26 @@ class BreadcrumbPathBar(QWidget):
                 widget.deleteLater()
 
         sep = self.tr("\u203a")
-        n = len(self._segments)
-        for i, (label, p) in enumerate(self._segments):
+        display_segments = self._calculate_display_segments()
+        n = len(display_segments)
+        for i, (label, p, is_collapsed) in enumerate(display_segments):
+            if is_collapsed:
+                dot = QLabel("\u2026", self._button_area)
+                dot.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+                dot.setToolTip(self.tr("Intermediate folders collapsed"))
+                dot.setSizePolicy(
+                    QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
+                )
+                self._button_layout.addWidget(dot)
+                if i < n - 1:
+                    sep_dot = QLabel(sep, self._button_area)
+                    sep_dot.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+                    sep_dot.setSizePolicy(
+                        QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
+                    )
+                    self._button_layout.addWidget(sep_dot)
+                continue
+
             is_last = i == n - 1
 
             # Home segment: use a home icon instead of text
@@ -241,10 +357,9 @@ class BreadcrumbPathBar(QWidget):
                 btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
                 self._button_layout.addWidget(btn)
             else:
-                # Regular segment: text label (QToolButton like the working example)
-                display = label
-                if not is_last and len(label) > 12:
-                    display = label[:6] + "\u2026" + label[-4:]
+                # Regular segment: text label (QToolButton, not QPushButton,
+                # so it does not stretch horizontally).
+                display = self._shorten_label(label, is_last)
                 btn = QToolButton(self._button_area)
                 btn.setText(display)
                 btn.setToolTip(str(p))
