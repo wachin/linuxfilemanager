@@ -285,7 +285,6 @@ class TabsNavigationMixin:
 
     def focus_path_bar(self):
         self.breadcrumb.enter_edit_mode()
-        self.breadcrumb.setFocus()
 
     def focus_search(self):
         self.search_edit.setFocus()

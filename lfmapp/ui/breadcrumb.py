@@ -256,6 +256,11 @@ class BreadcrumbPathBar(QWidget):
                 dot.setEnabled(False)
                 self._button_layout.addWidget(dot)
 
+        # Push segments to the left so they never stretch to fill the bar.
+        # Without this, QPushButton's default expanding horizontal size policy
+        # creates large gaps between segments.
+        self._button_layout.addStretch()
+
     def _commit_edit(self) -> None:
         text = self._edit.text().strip()
         if not text:
