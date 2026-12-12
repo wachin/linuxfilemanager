@@ -15,6 +15,7 @@ Build the best file manager for Linux focused on productivity: fast with keyboar
 - `lfmapp/` (whether the capability already exists in code).
 - `tests/` (what behaviour is already covered by tests).
 - `docs/ux-flow-audit.md` and `docs/performance-baseline.md` (workflow audit and performance baseline).
+- `docs/dolphin-reference.md` (where Dolphin/KIO implement the location bar and its collapse algorithm) and `docs/ui-design-spec.md`.
 - **`docs/adr/`** (settled architectural decisions — see the rule below).
 
 ## Locked decisions (do not re-open or re-solve)
@@ -54,6 +55,18 @@ adding a second mechanism as a regression:
     installed on all views but with `enforce_row_height=False` for the icon
     view.
 
+- **Address bar layout — ADR-0004 (`docs/adr/ADR-0004-address-bar-kurlnavigator-layout.md`).**
+  The location bar packs like KIO's `KUrlNavigator`: segments start right
+  after the home/root anchor (never a gap in the middle of the path), the
+  row's only stretch sits **at the end** so the free width collects next to
+  the pencil, collapse happens only from the left via the ▼ drop-down (no
+  middle ellipsis), and there is **exactly one home icon** (the address-bar
+  one; the toolbar keeps Back / Forward / Up, `Go > Home` and `Alt+Home`
+  still work). The trailing stretch is required: without an expansive item,
+  Qt's `qGeomCalc()` spreads the leftover equally around every segment and
+  the gaps grow with the window. Do not remove it, move it between segments,
+  or re-add a toolbar Home button.
+
 - **Roadmap status — `scripts/roadmap_status.py`.** Before finishing a task, run
   `python3 scripts/roadmap_status.py` and `pytest tests/test_roadmap_status.py`
   to validate that every ROADMAP.md status marker and heading roll-up is
@@ -92,6 +105,13 @@ Architecture rules:
 ## Design inspiration
 
 The interaction ideas in the roadmap come from reference desktop file managers, originally adapted to Python + PyQt6 (see "Sources of Inspiration" in the README and at the end of the ROADMAP). **No code or text is copied from those sources**: only the interaction logic is studied and rewritten for this project.
+
+For Dolphin specifically, `docs/dolphin-reference.md` is a maintained map of
+the consulted files: the widget lives in `src/dolphinurlnavigator.*` and
+`src/dolphinnavigatorswidgetaction.*`, while the right-to-left collapse logic
+lives in KIO's `src/filewidgets/kurlnavigator.cpp`
+(`KUrlNavigatorPrivate::updateButtonVisibility()`). Update that map whenever a
+new reference file is needed.
 
 **Directory Opus is a Windows file manager.** Only its *interaction* ideas were studied; the "Sources of Inspiration" platform note in the ROADMAP maps each to a Linux equivalent. When reading that inspiration, prefer the concrete Linux tooling listed there over the Windows mechanism it was derived from.
 

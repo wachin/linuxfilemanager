@@ -60,8 +60,16 @@ dynamically based on the current selection, clipboard contents, tab changes and
 navigation — the same commands as the menus/context menu.
 
 **Compact breadcrumb:** the home directory segment renders as a home icon
-(`[HOME] > Documents` instead of `/home/wachin/Documents`), with middle
-segments ellipsized and the current segment in bold with normal text color.
+(`[HOME] > Documents` instead of `/home/wachin/Documents`), with the current
+segment in bold with normal text color. When the path is too long, whole
+segments are dropped from the left and Dolphin's drop-down button (a small
+triangle) marks them — clicking it lists the dropped levels. Folder names are
+never shortened in the middle. Segments pack against the home icon with no
+gap in the middle of the path, and the bar's free width sits next to the
+pencil (bounded by the next hidden level), exactly like Dolphin's
+`KUrlNavigator`. This is the only home icon in the top row: the navigation
+toolbar keeps Back / Forward / Up, while `Go > Home` and `Alt+Home` still
+navigate home.
 
 **Address bar editing:** `Ctrl+L` / `F6` enter edit mode in both breadcrumbs and
 text_field modes; the text field shows the full current path, accepts `~`,
@@ -340,6 +348,15 @@ by the KDE community) revealed the correct clipboard-with-structure design
 for our flat view and exposed two real bugs — a self-copy deadlock and a
 spurious "nested files?" dialog. No Dolphin code was copied; the diagnosis
 and the credit to its developers are recorded there for future contributors.
+
+When studying Dolphin's location bar (breadcrumbs), start from
+[`docs/dolphin-reference.md`](docs/dolphin-reference.md): it maps the exact
+files and functions in `third-party/dolphin` and in KIO's `KUrlNavigator`
+(including `updateButtonVisibility()`, the right-to-left collapse pass) so the
+relevant code is found in seconds instead of by grepping the whole tree. The
+full line-by-line technical report — pinned sources, verbatim C++ snippets,
+the collapse algorithm and every interaction — lives in
+[`docs/third-party/dolphin-location-bar.md`](docs/third-party/dolphin-location-bar.md).
 
 A second example is [`docs/adr/ADR-0002-system-icon-loading.md`](docs/adr/ADR-0002-system-icon-loading.md):
 it records a **locked** decision — icons are resolved through the toolkit theme

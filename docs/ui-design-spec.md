@@ -165,7 +165,39 @@ The icon view (`View > Icons`) must not squash icons:
 - Switching ICON → DETAILS → ICON → LIST → COMPACT → ICON restores the
   correct delegate, icon size, and grid each time.
 
-## 9. Cross-style testing
+## 9. Location bar (breadcrumb)
+
+The address bar lives in the single top row and follows these invariants
+(implemented in `lfmapp/ui/breadcrumb.py`, modelled on Dolphin's
+`KUrlNavigator` — see `docs/dolphin-reference.md`):
+
+- **No middle ellipsis.** Folder names are never shortened (`Facil…ibre` is
+  forbidden). The collapse marker is Dolphin's drop-down button
+  (`KUrlNavigatorDropDownButton`, a small triangle), never a `…` label.
+- **Collapse from the left, fill from the right.** When the full path does not
+  fit, whole segments are dropped from the left while the final segment is
+  always kept; the drop-down button stands for the dropped prefix and its
+  menu lists exactly those levels.
+- **The home icon (or `/`) stays flush with the left edge.** The anchor is
+  never pushed away from the left edge of the bar; it is the first widget of
+  the segment area, exactly as in Dolphin.
+- **The path packs left; the leftover sits next to the pencil.** The segment
+  row has a single stretch at its **end** (never between segments), so the
+  layout reads `🏠 ▼ › tail [free space] ✏`: the anchor is flush with the left
+  edge, the segments pack against it with no gap in the middle of the path,
+  and the free width is collected immediately before the pencil — bounded by
+  the next hidden level, which is what makes the path fill the bar. Qt
+  detail: with a chain of only `Fixed` items, `qGeomCalc()`'s "last resort"
+  spreads the leftover equally around *every* item (segments drift apart as
+  the window grows); one expansive item is required, hence the trailing
+  stretch (see `docs/dolphin-reference.md` §4).
+- **The search field keeps its fixed 220 px** and is never hidden by the
+  breadcrumb. The available width for segments is
+  `breadcrumb width − pencil − inner margins`, recomputed on resize.
+- **Edit mode** (`Ctrl+L`, `F6`, pencil or clicking the empty area) replaces
+  the segments with the full path in a `QLineEdit`; `Enter` navigates.
+
+## 10. Cross-style testing
 
 Geometry tests run under every installed QStyle (Breeze, Adwaita, Fusion,
 Windows) via the `style` parametrized fixture in `tests/conftest.py`.  No
