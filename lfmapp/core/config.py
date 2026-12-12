@@ -67,7 +67,6 @@ def _default_config_data():
             "back",
             "forward",
             "up",
-            "home",
             "location_toggle",
             "new_folder",
             "icon_view",

@@ -112,7 +112,6 @@ class PreferencesDialog(QDialog):
         ("compact_view", "Compact view"),
         ("next", "Next"),
         ("refresh", "Refresh"),
-        ("home", "Home"),
         ("open_terminal", "Open in terminal"),
         ("search", "Search"),
         ("list_view", "List view"),

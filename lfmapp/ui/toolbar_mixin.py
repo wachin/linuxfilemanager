@@ -51,11 +51,9 @@ class ToolbarMixin:
         toolbar.addAction(self.up_action)
         self._register_command_action(self.up_action, category=self.tr("Toolbar"))
 
-        self.home_action = QAction(app_icon("go-home", "user-home"), self.tr("Home"), self)
-        self.home_action.triggered.connect(self.go_home)
-        self.home_action.setToolTip(self.tr("Home (Alt+Home)"))
-        toolbar.addAction(self.home_action)
-        self._register_command_action(self.home_action, category=self.tr("Toolbar"))
+        # No Home button here: the address bar already starts with the home
+        # icon (the only Home entry point besides the Go menu / Alt+Home),
+        # so the toolbar would show a duplicated home icon.
 
         toolbar.addSeparator()
 
@@ -63,7 +61,8 @@ class ToolbarMixin:
         # the empty area to edit as text, Enter navigates.
         toolbar.addWidget(self.breadcrumb)
 
-        toolbar.addSeparator()
+        # No separator here: the breadcrumb's pencil button sits flush against
+        # the search field so the address bar uses every available pixel.
 
         # Search field with an inline icon; Enter searches.
         # Always visible with a fixed width slightly wider than the preview
@@ -82,7 +81,6 @@ class ToolbarMixin:
             "back": self.back_action,
             "forward": self.forward_action,
             "up": self.up_action,
-            "home": self.home_action,
         }
 
         # These actions are kept (registered + available to menus/context

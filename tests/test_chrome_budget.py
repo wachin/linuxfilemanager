@@ -24,7 +24,9 @@ from pathlib import Path
 
 import pytest
 
-from PyQt6.QtWidgets import QApplication, QToolBar
+from PyQt6.QtWidgets import QApplication, QToolBar, QToolButton
+
+from lfmapp.ui.breadcrumb import DropDownButton
 
 import lfmapp.core.config as config_module
 from lfmapp.ui.main_window import MainWindow
@@ -121,26 +123,33 @@ def test_sidebar_tab_strip_no_text_overlap(window):
             )
 
 
+def _breadcrumb_segment_buttons(bar) -> list[QToolButton]:
+    """Visible text segment buttons (no separators, no icon-only home).
+
+    ``isVisible()`` also excludes the widgets of a previous rebuild: they are
+    hidden first and destroyed on the next event-loop turn.
+    """
+    btns = bar._button_area.findChildren(QToolButton)
+    return [
+        b for b in btns if b.isVisible() and b.width() > 0 and b.text().strip()
+    ]
+
+
 @pytest.mark.geometry
-def test_breadcrumb_segments_pack_left(window):
-    """Breadcrumb segment buttons must pack to the left, not spread out."""
+def test_breadcrumb_segments_keep_order(window, tmp_path):
+    """Segment buttons keep their left-to-right order inside the path area."""
     bar = window.breadcrumb
-    # Force a multi-segment path so we can check ordering.
-    window.go_to(Path.home())
-    QApplication.processEvents()
-    btns = bar._button_area.findChildren(
-        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    target = tmp_path / "alpha" / "beta" / "gamma"
+    target.mkdir(parents=True)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_segment_buttons(bar)) >= 2)
+    segment_btns = _breadcrumb_segment_buttons(bar)
+    xs = [btn.geometry().x() for btn in segment_btns]
+    assert xs == sorted(xs), (
+        f"segments not ordered left-to-right under {current_style_name()}: {xs}"
     )
-    # Segment buttons have non-zero width and non-empty text; the pencil
-    # button has an icon (no text) and separators may have zero width.
-    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
-    if len(segment_btns) >= 2:
-        xs = [btn.geometry().x() for btn in segment_btns]
-        # X positions must be non-decreasing (left-to-right packing).
-        # Skip x==0 buttons (first segment starts at left edge).
-        non_zero_xs = [x for x in xs if x > 0]
-        for i in range(1, len(non_zero_xs)):
-            assert non_zero_xs[i] >= non_zero_xs[i - 1], f"segments not packed left under {current_style_name()}: {xs}"
 
 
 @pytest.mark.geometry
@@ -297,62 +306,223 @@ def test_sidebar_is_resizable_not_fixed(window):
 # ── Breadcrumb segment layout tests (every installed style) ───────────────
 
 @pytest.mark.geometry
-def test_breadcrumb_segments_gaps_under_16px(window):
-    """Consecutive breadcrumb segments must have a gap ≤ 16 px."""
+def test_breadcrumb_segments_gaps_under_16px(window, tmp_path):
+    """Consecutive path buttons must have a gap ≤ 16 px — never spread.
+
+    Every visible widget of the path row (home/root anchor, drop-down,
+    segments) stays tightly packed: the bar's leftover width lives next
+    to the pencil, never between two path buttons (Dolphin's
+    ``KUrlNavigator`` packs the buttons to the left).
+    """
     bar = window.breadcrumb
-    window.go_to(Path("/home/wachin/Documents/Projects/python/test_project"))
-    QApplication.processEvents()
-    btns = bar._button_area.findChildren(
-        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    target = tmp_path / "Documents" / "Projects" / "python" / "test_project"
+    target.mkdir(parents=True)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_buttons(bar)) >= 2)
+    buttons = _breadcrumb_buttons(bar)
+    gaps = []
+    for i in range(1, len(buttons)):
+        prev_right = buttons[i - 1].geometry().right()
+        curr_left = buttons[i].geometry().left()
+        gaps.append(curr_left - prev_right)
+    too_wide = [i for i, gap in enumerate(gaps) if gap > 16]
+    assert too_wide == [], (
+        f"Path buttons spread out (gap index {too_wide}, gaps={gaps}) under "
+        f"{current_style_name()}: "
+        f"xs={[b.geometry().x() for b in buttons]}"
     )
-    # Segment buttons have non-zero width and non-empty text.
-    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
-    if len(segment_btns) >= 2:
-        for i in range(1, len(segment_btns)):
-            prev_right = segment_btns[i - 1].geometry().right()
-            curr_left = segment_btns[i].geometry().left()
-            gap = curr_left - prev_right
-            assert gap <= 16, (
-                f"Gap between breadcrumb segments {i-1} and {i} is {gap}px "
-                f"(> 16px) under {current_style_name()}: xs={[b.geometry().x() for b in segment_btns]}"
-            )
 
 
 @pytest.mark.geometry
-def test_breadcrumb_segments_left_aligned(window):
-    """Breadcrumb segments must pack to the left starting at x=0."""
+def test_breadcrumb_leftover_next_to_pencil(window, tmp_path):
+    """Dolphin's layout: the path fills the bar; the leftover sits by the pencil.
+
+    Port of ``KUrlNavigatorPrivate::updateButtonVisibility()``: segments
+    pack to the left and levels are dropped from the left only while the
+    bar has no room for them, so the gap before the pencil can never be
+    wider than the right-most hidden level (the next one that would fit).
+    Names are never shortened in the middle, so there is no
+    ``…``-inside-a-name here either.
+    """
     bar = window.breadcrumb
-    window.go_to(Path("/home/wachin/Documents"))
-    QApplication.processEvents()
-    btns = bar._button_area.findChildren(
-        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    target = _deep_target(tmp_path)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_segment_buttons(bar)) >= 1)
+    segment_btns = _breadcrumb_segment_buttons(bar)
+    last = segment_btns[-1]
+    block_right = bar._button_area.x() + last.geometry().right()
+    gap = bar._pencil_button.x() - block_right
+    assert gap >= 0, (
+        f"Path block overruns the pencil by {-gap}px under "
+        f"{current_style_name()}"
     )
-    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
-    if segment_btns:
-        first_x = segment_btns[0].geometry().x()
-        assert first_x <= 4, (
-            f"First segment starts at x={first_x}, expected near 0 under {current_style_name()}"
+    assert bar._hidden, "The deep target must hide levels from the left"
+    fm = bar.fontMetrics()
+    next_hidden = bar._hidden[-1][0]  # right-most hidden = next one to fit
+    bound = (
+        fm.horizontalAdvance(next_hidden)
+        + 20  # QToolButton horizontal padding (measured 18-19 px)
+        + fm.horizontalAdvance("›")
+        + 6  # separator label
+        + 8  # rendering slack across styles
+    )
+    assert gap <= bound, (
+        f"Path stops {gap}px before the pencil (> {bound}px, the next hidden "
+        f"level {next_hidden!r}) under {current_style_name()}: the bar must "
+        f"be filled as far as the next level fits"
+    )
+    for btn in segment_btns:
+        assert "\u2026" not in btn.text(), (
+            f"Segment name must not be shortened in the middle: {btn.text()!r}"
         )
 
 
+def _breadcrumb_buttons(bar) -> list[QToolButton]:
+    """Every visible segment button (icon-only home/root included)."""
+    return [
+        b
+        for b in bar._button_area.findChildren(QToolButton)
+        if b.isVisible() and b.width() > 0
+    ]
+
+
 @pytest.mark.geometry
-def test_current_segment_bold_and_readable(window):
+def test_breadcrumb_anchor_flush_left(window, tmp_path):
+    """The home/root anchor must start at the left edge of the bar.
+
+    Dolphin never offsets the first segment from the left edge: the path
+    buttons pack to the left, so the anchor is always the first widget and
+    the leftover width lives next to the pencil.
+    """
+    bar = window.breadcrumb
+    target = tmp_path / "alpha" / "beta" / "gamma"
+    target.mkdir(parents=True)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_buttons(bar)) >= 1)
+    first = _breadcrumb_buttons(bar)[0]
+    anchor_left = bar._button_area.x() + first.geometry().x()
+    assert anchor_left <= 4, (
+        f"First segment starts {anchor_left}px from the left edge under "
+        f"{current_style_name()} (expected flush left)"
+    )
+
+
+def _deep_target(tmp_path) -> Path:
+    """A path long enough to force the breadcrumb to collapse."""
+    target = tmp_path
+    for name in (
+        "alpha-" + "a" * 30,
+        "beta-" + "b" * 30,
+        "gamma-" + "c" * 30,
+        "delta-" + "d" * 30,
+        "epsilon-" + "e" * 30,
+    ):
+        target = target / name
+    target.mkdir(parents=True)
+    return target
+
+
+@pytest.mark.geometry
+def test_breadcrumb_collapse_uses_dolphin_dropdown(window, tmp_path):
+    """A too-long path collapses with Dolphin's drop-down, never with `…`.
+
+    Port of KIO's ``KUrlNavigatorDropDownButton``: the marker is a small
+    triangle placed where the dropped levels were, it sits right before the
+    visible tail, and its menu offers exactly those dropped levels.
+    """
+    bar = window.breadcrumb
+    target = _deep_target(tmp_path)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_buttons(bar)) >= 3)
+
+    drops = [
+        b for b in bar._button_area.findChildren(DropDownButton) if b.isVisible()
+    ]
+    assert drops, f"No drop-down collapse button under {current_style_name()}"
+    drop = drops[0]
+
+    # Folder names are never shortened in the middle: no ellipsis anywhere.
+    for btn in _breadcrumb_buttons(bar):
+        assert "\u2026" not in btn.text(), (
+            f"Segment name must not be shortened in the middle: {btn.text()!r}"
+        )
+
+    # The drop-down sits immediately before the visible tail (≤ 16 px gap).
+    area_x = bar._button_area.x()
+    drop_right = area_x + drop.geometry().right()
+    tail = [
+        b
+        for b in _breadcrumb_buttons(bar)
+        if area_x + b.geometry().x() > area_x + drop.geometry().x()
+    ]
+    assert tail, "The drop-down must be followed by the visible tail"
+    gap = area_x + tail[0].geometry().x() - drop_right
+    assert 0 <= gap <= 16, (
+        f"Drop-down is {gap}px away from the tail under {current_style_name()}"
+    )
+
+    # Its menu offers every level that was dropped from the left.
+    assert bar._hidden, "Dropped levels must be recorded for the menu"
+    actions = drop.menu().actions()
+    assert [a.text() for a in actions] == [label for label, _ in bar._hidden]
+
+    # The anchor stays flush with the left edge of the bar.
+    first = _breadcrumb_buttons(bar)[0]
+    anchor_left = area_x + first.geometry().x()
+    assert anchor_left <= 4, (
+        f"First segment starts {anchor_left}px from the left edge under "
+        f"{current_style_name()} (expected flush left)"
+    )
+
+
+@pytest.mark.geometry
+def test_breadcrumb_drop_down_paints(window, tmp_path):
+    """The drop-down glyph must paint in both states (normal and hover).
+
+    A wrong ``QPainter`` method name only explodes when the pointer is over
+    the button, which the offscreen suite never does — so the painter is
+    called directly here: an exception inside a Qt virtual aborts the app.
+    """
+    bar = window.breadcrumb
+    target = _deep_target(tmp_path)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_buttons(bar)) >= 1)
+    drops = [
+        b for b in bar._button_area.findChildren(DropDownButton) if b.isVisible()
+    ]
+    assert drops, f"No drop-down button under {current_style_name()}"
+    drops[0]._paint_glyph(False)  # resting
+    drops[0]._paint_glyph(True)  # hover / pressed highlight
+
+
+@pytest.mark.geometry
+def test_current_segment_bold_and_readable(window, tmp_path):
     """Current segment must be bold with normal foreground color."""
     bar = window.breadcrumb
-    window.go_to(Path("/home/wachin/Documents"))
-    QApplication.processEvents()
-    btns = bar._button_area.findChildren(
-        __import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton
+    target = tmp_path / "Documents" / "Projects"
+    target.mkdir(parents=True)
+    window.resize(1360, 768)
+    window.show()
+    window.go_to(target)
+    assert _pump_until(lambda: len(_breadcrumb_segment_buttons(bar)) >= 1)
+    segment_btns = _breadcrumb_segment_buttons(bar)
+    last_btn = segment_btns[-1]
+    font = last_btn.font()
+    assert font.bold(), f"Current segment not bold under {current_style_name()}"
+    # The current segment should not be disabled (disabled = gray text).
+    assert last_btn.isEnabled(), (
+        f"Current segment is disabled under {current_style_name()}"
     )
-    segment_btns = [b for b in btns if b.width() > 0 and b.text().strip()]
-    if segment_btns:
-        last_btn = segment_btns[-1]
-        font = last_btn.font()
-        assert font.bold(), f"Current segment not bold under {current_style_name()}"
-        # The current segment should not be disabled (disabled = gray text).
-        assert last_btn.isEnabled(), (
-            f"Current segment is disabled under {current_style_name()}"
-        )
 
 
 @pytest.mark.geometry

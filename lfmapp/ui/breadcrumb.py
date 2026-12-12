@@ -14,10 +14,15 @@ Two styles are supported via :attr:`config.address_bar_style`:
   times;  :kbd:`Enter` navigates, :kbd:`Esc` restores the current path.
 
 The control stays in one row (~32 px) together with the navigation buttons
-and the search field.  When the path is too long to fit, intermediate
-segments are collapsed from the **left** with a leading ``…`` (like Dolphin
-and Windows Explorer), keeping the home icon and the final segment visible
-so the search field never disappears.
+and the search field.  Folder names are **never** shortened in the middle.
+When the path is too long to fit, whole segments are dropped from the left
+and Dolphin's drop-down button (``KUrlNavigatorDropDownButton``, a small
+triangle) marks the summarized part; it opens a menu with the levels that no
+longer fit.  Folder names are never shortened in the middle.  The home icon
+stays flush with the left edge, the segments pack to its right (Dolphin's
+``KUrlNavigator`` layout — no gap in the middle of the path) and the
+leftover width sits next to the pencil, so the search field never
+disappears.
 """
 
 from __future__ import annotations
@@ -25,19 +30,93 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import QEvent, QPointF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QFont, QPalette, QPainter, QPolygonF
 from PyQt6.QtWidgets import (
     QCompleter,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QSizePolicy,
     QToolButton,
     QWidget,
 )
 
 from lfmapp.ui.icons import app_icon
+
+
+class DropDownButton(QToolButton):
+    """Collapse indicator of the address bar (Dolphin / KIO style).
+
+    Port of ``KUrlNavigatorDropDownButton`` (KIO ``kurlnavigatortogglebutton``
+    sibling: ``kurlnavigatordropdownbutton.cpp``): a compact button that paints
+    a downward triangle and opens a menu with the path levels that were dropped
+    from the left.  It replaces the plain ``…`` label: the hidden part of the
+    path is *interactive* here, exactly as in Dolphin.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAutoRaise(True)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        # Same accessible label as Dolphin's drop-down button.
+        self.setAccessibleName(self.tr("Go to Location on Path"))
+        self.setToolTip(self.tr("Intermediate folders collapsed"))
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        base = super().sizeHint()
+        # KIO draws the triangle in a box as wide as half its height.
+        return QSize(max(base.height() // 2, 12), base.height())
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        """Draw the glyph, highlighted while hovered or pressed."""
+        self._paint_glyph(self.isDown() or self.underMouse())
+
+    def _paint_glyph(self, highlighted: bool) -> None:
+        """Draw a centered downward triangle (KIO's drop-down glyph).
+
+        Split out of :meth:`paintEvent` so tests can exercise both states
+        (the hover branch would otherwise need a real pointer).
+        """
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = self.rect()
+        if highlighted:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(self.palette().color(QPalette.ColorRole.Highlight))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 3, 3)
+            fg = self.palette().color(QPalette.ColorRole.HighlightedText)
+        else:
+            fg = self.palette().color(QPalette.ColorRole.WindowText)
+        if not self.isEnabled():
+            fg = self.palette().color(
+                QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText
+            )
+        half = rect.height() * 0.2
+        cy = rect.center().y()
+        triangle = QPolygonF(
+            [
+                QPointF(0, cy - half),
+                QPointF(rect.width(), cy - half),
+                QPointF(rect.width() / 2.0, cy + half),
+            ]
+        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fg)
+        painter.drawPolygon(triangle)
+        painter.end()
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        super().leaveEvent(event)
+        self.update()
 
 
 class BreadcrumbPathBar(QWidget):
@@ -50,19 +129,32 @@ class BreadcrumbPathBar(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("breadcrumbPathBar")
+        # Clicking the empty area of the bar enters edit mode (focusInEvent).
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._current_path = Path.home()
         self._segments: list[tuple[str, Path]] = []  # (label, absolute path)
+        # Levels dropped from the left by _calculate_display_segments(); they
+        # are offered by the drop-down button (Dolphin shows them the same way).
+        self._hidden: list[tuple[str, Path]] = []
         self._style = "breadcrumbs"  # "breadcrumbs" or "text_field"
         self._rebuild_guard = False  # prevent resizeEvent loops
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(2, 0, 2, 0)
         layout.setSpacing(4)
-        layout.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        # Only vertical centring: the horizontal stretch comes from the
+        # segment area below (it fills up to its dynamic maximumWidth), so the
+        # pencil is pinned to the right edge, flush against the search field.
+        layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
+        # Segment area: fills every pixel the bar owns except the pencil.
+        # Buttons pack to the LEFT with no internal stretch — the layout of
+        # KUrlNavigator (kurlnavigator.cpp): the path fills the bar from the
+        # left edge as far as the next hidden level allows, and the leftover
+        # width sits next to the pencil (which is the Expanding widget there).
         self._button_area = QWidget()
         self._button_area.setSizePolicy(
-            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         # Maximum width is set dynamically in resizeEvent so the search field
         # always keeps its fixed width (220 px) and never disappears.
@@ -70,8 +162,10 @@ class BreadcrumbPathBar(QWidget):
         self._button_layout = QHBoxLayout(self._button_area)
         self._button_layout.setContentsMargins(0, 0, 0, 0)
         self._button_layout.setSpacing(2)
-        # stretch=0 so segments pack to the LEFT; no huge gaps.
-        layout.addWidget(self._button_area, 0)
+        # The bar's free space lives inside this area, so clicks on it must
+        # reach the bar (click-to-edit) — see eventFilter().
+        self._button_area.installEventFilter(self)
+        layout.addWidget(self._button_area, 1)
 
         # Pencil button: enters edit mode in breadcrumbs style.
         # It lives directly in the main layout (NOT in _button_layout) so that
@@ -120,6 +214,7 @@ class BreadcrumbPathBar(QWidget):
             self._edit.hide()
             self._button_area.show()
             self._pencil_button.show()
+            self._update_available_width()
         self.updateGeometry()
 
     def set_path(self, path: Path) -> None:
@@ -133,6 +228,9 @@ class BreadcrumbPathBar(QWidget):
         if self._style == "text_field":
             self._edit.setText(str(path))
         else:
+            # Refresh the budget first: the widget may have been resized while
+            # another path was displayed.
+            self._update_available_width()
             self._rebuild_buttons()
             self._edit.setText(str(path))
             self._pencil_button.show()
@@ -154,23 +252,52 @@ class BreadcrumbPathBar(QWidget):
         if self._style == "breadcrumbs":
             self._button_area.show()
             self._pencil_button.show()
+            self._update_available_width()
         self._button_area.setFocus()
 
     def resizeEvent(self, event):  # noqa: N802
-        """Recalculate breadcrumb layout when the window is resized so the
-        search field always keeps its fixed width and never disappears."""
+        """Recalculate the breadcrumb layout when the window is resized."""
         super().resizeEvent(event)
+        self._update_available_width()
+
+    def _update_available_width(self) -> None:
+        """Let the segments use every pixel up to the pencil button.
+
+        The pencil stays flush against the search field (which lives outside
+        this widget), so the address bar gets ``own width − pencil − margins``
+        and the search field never disappears.
+        """
         if self._rebuild_guard or self._style != "breadcrumbs":
             return
-        # Estimate how much horizontal room is available for the breadcrumb.
-        # Leave room for navigation buttons (~200 px) + search field (220 px)
-        # + separators (~40 px) + margins.
-        parent = self.parent()
-        available = parent.width() if parent is not None else self.width()
-        max_breadcrumb = max(300, available - 460)
-        if self._button_area.maximumWidth() != max_breadcrumb:
-            self._button_area.setMaximumWidth(max_breadcrumb)
-            self._rebuild_buttons()
+        self._rebuild_guard = True
+        try:
+            margins = self.layout().contentsMargins()
+            spacing = self.layout().spacing()
+            pencil = (
+                self._pencil_button.sizeHint().width()
+                if self._pencil_button.isVisible()
+                else 0
+            )
+            # This widget already excludes the navigation buttons and the
+            # search field (they live outside it), so every pixel it owns can
+            # be used for segments except the pencil + inner margins.
+            available = self.width()
+            if available <= 0:
+                parent = self.parent()
+                available = parent.width() if parent is not None else 500
+            max_breadcrumb = max(
+                200,
+                available
+                - margins.left()
+                - margins.right()
+                - pencil
+                - spacing * 2,
+            )
+            if self._button_area.maximumWidth() != max_breadcrumb:
+                self._button_area.setMaximumWidth(max_breadcrumb)
+                self._rebuild_buttons()
+        finally:
+            self._rebuild_guard = False
 
     # ── internal ──────────────────────────────────────────────
     def _resolve_path(self, text: str) -> Path | None:
@@ -224,9 +351,10 @@ class BreadcrumbPathBar(QWidget):
                 acc = acc / part
                 segments.append((part, acc))
         else:
-            # Absolute path: start from root
+            # Absolute path: start from root.  The anchor is labelled "/" (as
+            # in Dolphin), not the word "root".
             root = Path("/")
-            segments.append(("root", root))
+            segments.append(("/", root))
             parts = [p for p in path.relative_to("/").parts] if path != root else []
             acc = root
             for part in parts:
@@ -234,118 +362,161 @@ class BreadcrumbPathBar(QWidget):
                 segments.append((part, acc))
         return segments
 
-    def _shorten_label(self, label: str, is_last: bool) -> str:
-        """Return a shortened display label for *label*.
-
-        The last segment is never shortened (user needs to see the full name).
-        Intermediate segments longer than 12 chars are shortened to
-        ``first6…last4``.
-        """
-        if is_last:
-            return label
-        if len(label) > 12:
-            return label[:6] + "\u2026" + label[-4:]
-        return label
-
     def _calculate_display_segments(self) -> list[tuple[str, Path | None, bool]]:
         """Decide which segments to show based on the available width.
 
         Returns a list of ``(label, path_or_None, is_collapsed)`` tuples.
-        ``is_collapsed=True`` marks a ``…`` placeholder for collapsed
-        intermediate folders.
+        ``is_collapsed=True`` marks the drop-down button that stands for the
+        levels dropped from the left (Dolphin's
+        ``KUrlNavigatorDropDownButton``) — never a plain ``…`` label.
 
-        Strategy (Dolphin / Windows Explorer style — collapse from the LEFT,
-        fill from the RIGHT):
+        Folder names are never shortened: the only marker is that drop-down
+        button.
 
-        1. If 3 or fewer segments, show all.
-        2. Try to show all segments with long intermediate names shortened.
-        3. If still too wide, start from the LAST segment and add as many
-           preceding segments as fit (moving left).  Put a leading ``…`` for
-           the collapsed part.  The last segment is always shown in full.
-        4. If even the last segment alone does not fit, show only it.
+        Strategy (KIO ``KUrlNavigatorPrivate::updateButtonVisibility`` — drop
+        whole segments from the LEFT, fill from the RIGHT):
+
+        1. If every segment fits with its full name, show them all.
+        2. Otherwise anchor the first segment (home/root icon) so it never
+           disappears, then add as many trailing segments as fit, walking
+           right to left.  The drop-down sits between the anchor and the tail
+           when anything was dropped.
+        3. If the anchor does not fit next to the tail, show the drop-down
+           plus the right-most segments only.
+        4. Last resort: the final segment alone.
+
+        The dropped levels are stored in :attr:`_hidden` for the menu of the
+        drop-down button.
         """
-        if len(self._segments) <= 3:
-            return [(label, p, False) for label, p in self._segments]
+        self._hidden = []
+        if not self._segments:
+            return []
+        if len(self._segments) == 1:
+            label, p = self._segments[0]
+            return [(label, p, False)]
 
         fm = self.fontMetrics()
-        sep = self.tr("\u203a")
-        sep_width = fm.horizontalAdvance(sep) + 4  # +4 for layout spacing
+        sep_width = fm.horizontalAdvance(self.tr("›")) + 6
+        # QToolButton (TextOnly, autoRaise) adds ~18-19 px of horizontal
+        # padding under every installed style; use 20 to be safe.
+        btn_pad = 20
+        # The drop-down button is a small triangle, narrower than the old
+        # "…" label, so slightly more of the path fits.
+        dd_width = DropDownButton().sizeHint().width() + 4
 
         max_width = self._button_area.maximumWidth()
         if not max_width or max_width <= 0:
             max_width = 500
 
-        # Pre-compute widths for all segments (shortened for intermediate,
-        # full for last).
-        seg_infos: list[tuple[str, str, Path, int]] = []  # (display, label, path, width)
-        for idx, (label, p) in enumerate(self._segments):
-            is_last = idx == len(self._segments) - 1
-            display = label if is_last else self._shorten_label(label, False)
-            width = fm.horizontalAdvance(display)
-            seg_infos.append((display, label, p, width))
+        labels = [label for label, _ in self._segments]
+        widths = [fm.horizontalAdvance(lbl) + btn_pad for lbl in labels]
+        last_idx = len(self._segments) - 1
 
-        # Attempt 1: show all segments with long intermediate names shortened.
-        total_width = sum(w for _, _, _, w in seg_infos)
-        total_width += sep_width * (len(seg_infos) - 1)  # separators between
-        if total_width <= max_width:
-            return [(label, p, False) for _, label, p, _ in seg_infos]
+        # 1. Everything fits with full names — nothing to summarize.
+        total = sum(widths) + sep_width * (len(widths) - 1)
+        if total <= max_width:
+            return [(label, p, False) for label, p in self._segments]
 
-        # Attempt 2: fill from the RIGHT.  Always keep the last segment.
-        last_idx = len(seg_infos) - 1
-        last_display, last_label, last_p, last_w = seg_infos[last_idx]
+        def tail_from_right(budget: float) -> list[int]:
+            """Right-most contiguous segment indices that fit in *budget*."""
+            picked: list[int] = []
+            used = 0.0
+            for idx in range(last_idx, -1, -1):
+                need = used + (sep_width if picked else 0) + widths[idx]
+                if need > budget:
+                    break
+                picked.insert(0, idx)
+                used = need
+            return picked
 
-        # Build backwards: last, then second-to-last, etc.
-        chosen: list[tuple[str, str, Path]] = [(last_display, last_label, last_p)]
-        chosen_width = last_w
+        hidden_idx: list[int] = []
 
-        for idx in range(last_idx - 1, -1, -1):
-            display, label, p, w = seg_infos[idx]
-            # Adding this segment means: this_segment + separator + existing
-            needed = chosen_width + sep_width + w
-            if needed <= max_width:
-                chosen.insert(0, (display, label, p))
-                chosen_width = needed
-            else:
-                break
+        def remember_hidden(indices) -> None:
+            """Record the levels dropped from the left (never the last one)."""
+            for idx in indices:
+                if idx != last_idx and idx not in hidden_idx:
+                    hidden_idx.append(idx)
+                    self._hidden.append(self._segments[idx])
 
-        # If we chose more than just the last, add leading … for collapsed part.
-        if len(chosen) > 1:
-            collapsed_w = fm.horizontalAdvance("\u2026")
-            if chosen_width + sep_width + collapsed_w <= max_width:
-                chosen.insert(0, ("\u2026", None, True))
-            # chosen tuples are (display, label, path); return (label, path, collapsed)
-            return [(lbl, pth, lbl == "\u2026") for lbl, _, pth in chosen]
+        # 2. Anchor the first segment (home / root) and fill from the right.
+        first_idx = 0
+        anchored = widths[first_idx] + sep_width + dd_width + sep_width
+        tail = [i for i in tail_from_right(max_width - anchored) if i > first_idx]
+        if tail:
+            result: list[tuple[str, Path | None, bool]] = [
+                (self._segments[first_idx][0], self._segments[first_idx][1], False)
+            ]
+            if tail[0] != first_idx + 1:
+                result.append(("_collapse_", None, True))
+            remember_hidden(range(first_idx + 1, tail[0]))
+            result.extend(
+                (self._segments[i][0], self._segments[i][1], False) for i in tail
+            )
+            return result
 
-        # Only the last segment fits.
-        return [("\u2026", None, True), (last_label, last_p, False)]
+        # 3. The anchor does not fit next to the tail: drop-down only.
+        tail = tail_from_right(max_width - dd_width - sep_width)
+        if tail:
+            remember_hidden(range(tail[0]))
+            result = [("_collapse_", None, True)]
+            result.extend(
+                (self._segments[i][0], self._segments[i][1], False) for i in tail
+            )
+            return result
+
+        # 4. Nothing else fits: show the final segment alone.
+        label, p = self._segments[-1]
+        return [(label, p, False)]
+
+    def _build_hidden_menu(self):
+        """Menu listing the path levels dropped from the left.
+
+        Dolphin's drop-down button offers exactly the same list: every level
+        that no longer fits on the bar stays one click away.
+        """
+        menu = QMenu(self)
+        for label, path in self._hidden:
+            action = menu.addAction(label)
+            action.triggered.connect(
+                lambda _=False, p=path: self.path_activated.emit(p)
+            )
+        return menu
 
     def _rebuild_buttons(self) -> None:
-        # Clear existing buttons.
+        # Clear existing buttons.  Hide them immediately too: deleteLater()
+        # defers destruction to the next event-loop turn, and a widget that is
+        # still visible would overlap the freshly created segments until then.
         while self._button_layout.count():
             item = self._button_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
 
-        sep = self.tr("\u203a")
+        sep = self.tr("›")
         display_segments = self._calculate_display_segments()
         n = len(display_segments)
+
+        def add_separator() -> None:
+            label = QLabel(sep, self._button_area)
+            label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+            label.setSizePolicy(
+                QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
+            )
+            # Separators are decoration: let the click fall through to the
+            # free space behind them (click-to-edit).
+            label.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents, True
+            )
+            self._button_layout.addWidget(label)
+
         for i, (label, p, is_collapsed) in enumerate(display_segments):
             if is_collapsed:
-                dot = QLabel("\u2026", self._button_area)
-                dot.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-                dot.setToolTip(self.tr("Intermediate folders collapsed"))
-                dot.setSizePolicy(
-                    QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
-                )
-                self._button_layout.addWidget(dot)
+                drop = DropDownButton(self._button_area)
+                drop.setMenu(self._build_hidden_menu())
+                self._button_layout.addWidget(drop)
                 if i < n - 1:
-                    sep_dot = QLabel(sep, self._button_area)
-                    sep_dot.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-                    sep_dot.setSizePolicy(
-                        QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
-                    )
-                    self._button_layout.addWidget(sep_dot)
+                    add_separator()
                 continue
 
             is_last = i == n - 1
@@ -367,10 +538,10 @@ class BreadcrumbPathBar(QWidget):
                 self._button_layout.addWidget(btn)
             else:
                 # Regular segment: text label (QToolButton, not QPushButton,
-                # so it does not stretch horizontally).
-                display = self._shorten_label(label, is_last)
+                # so it does not stretch horizontally).  Full name, never
+                # shortened in the middle.
                 btn = QToolButton(self._button_area)
-                btn.setText(display)
+                btn.setText(label)
                 btn.setToolTip(str(p))
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
@@ -384,19 +555,26 @@ class BreadcrumbPathBar(QWidget):
                     font.setBold(True)
                     btn.setFont(font)
                 else:
-                    btn.clicked.connect(lambda _=False, p=p: self.path_activated.emit(p))
+                    btn.clicked.connect(
+                        lambda _=False, p=p: self.path_activated.emit(p)
+                    )
                 self._button_layout.addWidget(btn)
 
             if i < n - 1:
-                dot = QLabel(sep, self._button_area)
-                dot.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-                dot.setSizePolicy(
-                    QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred
-                )
-                self._button_layout.addWidget(dot)
+                add_separator()
 
-        # Push any extra space to the right so segments stay left-aligned.
-        self._button_layout.addStretch()
+        # KUrlNavigator itself has no stretch in its button row: the Expanding
+        # pencil (KUrlNavigator::m_toggleEditableMode) is what absorbs the
+        # leftover width, so the path buttons stay packed to the left.  Our
+        # layout has the same shape -- the button area is the cell that ends at
+        # the pencil -- but Qt needs one *expansive* item in the chain: with a
+        # chain of only Fixed items, qGeomCalc()'s "last resort" distributes
+        # the leftover EQUALLY around every item, which spreads the segments
+        # apart (the bug this spacer fixes).  Placing the stretch at the END
+        # reproduces the Dolphin look exactly: the path starts right after the
+        # home/root anchor (no gap in the middle of the path) and the leftover
+        # sits immediately before the pencil.
+        self._button_layout.addStretch(1)
 
     def _commit_edit(self) -> None:
         text = self._edit.text().strip()
@@ -416,6 +594,23 @@ class BreadcrumbPathBar(QWidget):
                 self._edit,
             )
         self.leave_edit_mode()
+
+    def eventFilter(self, obj, event):  # noqa: N802
+        """Clicking the free space of the segment area enters edit mode.
+
+        The leftover width of the bar lives inside ``_button_area`` (after
+        the last visible segment, next to the pencil), so a plain click there
+        must do what Dolphin's grey-area click does: open the editable path.
+        """
+        if (
+            obj is self._button_area
+            and event.type() == QEvent.Type.MouseButtonPress
+            and self._style == "breadcrumbs"
+            and not self._edit.isVisible()
+        ):
+            self.enter_edit_mode()
+            return True
+        return super().eventFilter(obj, event)
 
     def focusInEvent(self, event):  # noqa: N802
         # Clicking the empty area of the breadcrumb activates edit mode.
